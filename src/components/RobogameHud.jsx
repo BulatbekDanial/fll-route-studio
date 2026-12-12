@@ -1,0 +1,275 @@
+/**
+ * Интерфейс Робогейма поверх арены, как в спортивной трансляции:
+ * табло (команда, время, очки), панель перед матчем, отсчёт 3-2-1 на весь экран,
+ * итоги матча с разбором очков по миссиям, камеры. Звуки — из lib/sfx.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Bot, Code2, Crosshair, Eye, LayoutGrid, Play, RotateCcw, Route, Square, Trophy, Video } from 'lucide-react';
+import { LogoMark } from './Logo.jsx';
+import { sfx } from '../lib/sfx.js';
+
+const PROGRAMS = [
+  { id: 'match', label: 'Заезды из планировщика', icon: Route },
+  { id: 'code', label: 'Свой код', icon: Code2 },
+];
+
+const CAMERAS = [
+  { id: 'arena', label: 'Трансляция', icon: Video },
+  { id: 'perspective', label: 'Над столом', icon: Eye },
+  { id: 'top', label: 'Сверху', icon: LayoutGrid },
+];
+
+const pad = (n) => String(n).padStart(2, '0');
+export const clock = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+
+function Scoreboard({ team, remaining, score, total, phase }) {
+  const left = Math.max(0, remaining);
+  const hot = phase === 'run' && left <= 30;
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 fade-up">
+      <div className="flex items-stretch overflow-hidden rounded-xl shadow-2xl">
+        <div className="flex items-center gap-2 bg-gradient-to-r from-[#0e3b45] to-[#145564] px-4">
+          <LogoMark size={26} />
+          <span className="max-w-[160px] truncate font-display text-lg uppercase tracking-wide">{team}</span>
+        </div>
+        <div className={`flex min-w-[150px] flex-col items-center justify-center px-5 py-1 ${hot ? 'bg-[#5a1216]' : 'bg-[#0b0f13]'}`}>
+          <span className={`font-mono text-4xl font-extrabold tabular-nums ${hot ? 'text-[#ff6b6b]' : 'text-white'}`}>{clock(Math.ceil(left))}</span>
+          <span className="h-1 w-full overflow-hidden rounded bg-white/10">
+            <span className={`block h-full ${hot ? 'bg-[#ff6b6b]' : 'bg-[#4cd97b]'}`} style={{ width: `${(left / total) * 100}%` }} />
+          </span>
+        </div>
+        <div className="flex flex-col items-center justify-center bg-gradient-to-r from-[#2c8a4a] to-[#3fbf6a] px-5 text-[#06140b]">
+          <span className="text-[10px] font-bold uppercase tracking-widest">очки</span>
+          <span className="font-display text-3xl leading-none">{score}</span>
+        </div>
+      </div>
+      <p className="mt-1 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70 drop-shadow">
+        {phase === 'end' ? 'матч окончен' : 'BIOGLOW · стол A · Астана'}
+      </p>
+    </div>
+  );
+}
+
+function Countdown({ value }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
+      <span key={value} className={`countdown-num ${value === 'СТАРТ!' ? 'go' : ''}`}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Results({ score, breakdown, endTime, onAgain, onReplay, onMenu }) {
+  const best = useRef(null);
+  if (best.current == null) {
+    try {
+      const prev = Number(localStorage.getItem('fll-route-studio:best') || 0);
+      best.current = prev;
+      if (score > prev) localStorage.setItem('fll-route-studio:best', String(score));
+    } catch {
+      best.current = 0;
+    }
+  }
+  const record = score > 0 && score > best.current;
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]">
+      <div className="game-panel fade-up w-full max-w-lg rounded-2xl p-6">
+        <div className="flex items-center gap-3">
+          <Trophy size={34} className="text-hubyellow" aria-hidden />
+          <div>
+            <p className="text-xs uppercase tracking-[0.3em] text-azure">итоги матча</p>
+            <p className="font-display text-2xl uppercase">{record ? 'Новый рекорд!' : 'Матч окончен'}</p>
+          </div>
+          <div className="ml-auto text-right">
+            <p className="font-display text-5xl leading-none text-[#7cf0a8]">{score}</p>
+            <p className="text-xs text-mute">очков · программа {clock(endTime)}</p>
+          </div>
+        </div>
+        <div className="mt-5 max-h-[40vh] space-y-1.5 overflow-y-auto pr-1">
+          {breakdown.length === 0 && <p className="text-sm text-mute">Миссии не выполнены. Попробуйте другой маршрут или код.</p>}
+          {breakdown.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2">
+              <span className="w-10 font-mono text-xs font-bold text-azure">{m.id}</span>
+              <span className="flex-1 truncate text-sm">{m.name}</span>
+              <span className="font-display text-lg text-[#7cf0a8]">+{m.points}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-mute">Лучший результат на этом компьютере: {Math.max(best.current, score)}</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button type="button" className="game-cta flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-lg" onClick={onAgain}>
+            <Play size={20} aria-hidden /> Ещё матч
+          </button>
+          <button type="button" className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 hover:bg-white/10" onClick={onReplay}>
+            <RotateCcw size={18} aria-hidden /> Повтор
+          </button>
+          <button type="button" className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 hover:bg-white/10" onClick={onMenu}>
+            <ArrowLeft size={18} aria-hidden /> Меню
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function RobogameHud({
+  robotName,
+  team,
+  program,
+  onProgramChange,
+  phase,
+  countdown,
+  remaining,
+  total,
+  score,
+  breakdown,
+  endTime,
+  onStart,
+  onStop,
+  onReplay,
+  onMenu,
+  view,
+  onView,
+  follow,
+  onFollow,
+}) {
+  const [go, setGo] = useState(false);
+  const [showResults, setShowResults] = useState(true);
+  const prev = useRef({ countdown: null, phase, warned: false });
+
+  // Звуки и «СТАРТ!» по смене состояния
+  useEffect(() => {
+    const p = prev.current;
+    if (countdown && countdown !== p.countdown) sfx.tick();
+    if (!countdown && p.countdown && phase !== 'ready') {
+      sfx.go();
+      setGo(true);
+      setTimeout(() => setGo(false), 900);
+    }
+    if (phase === 'run' && remaining <= 30 && !p.warned) {
+      p.warned = true;
+      sfx.warn();
+    }
+    if (phase === 'end' && p.phase !== 'end') {
+      sfx.end();
+      setShowResults(true);
+    }
+    if (phase === 'ready' || phase === 'countdown') p.warned = false;
+    p.countdown = countdown;
+    p.phase = phase;
+  }, [countdown, phase, remaining]);
+
+  // Enter / пробел — старт матча
+  useEffect(() => {
+    const onKey = (e) => {
+      if (phase !== 'ready' || e.target.closest?.('input,select,textarea,button')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onStart();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, onStart]);
+
+  return (
+    <>
+      {phase !== 'ready' && <Scoreboard team={team} remaining={remaining} total={total} score={score} phase={phase} />}
+      {countdown ? <Countdown value={countdown} /> : go && <Countdown value="СТАРТ!" />}
+
+      {/* меню и камеры */}
+      <div className="absolute left-3 top-3">
+        <button type="button" className="game-panel flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:border-azure" onClick={onMenu}>
+          <ArrowLeft size={18} aria-hidden /> Меню
+        </button>
+      </div>
+      <div className="game-panel absolute right-3 top-16 flex flex-col gap-1 rounded-xl p-1.5 md:top-3">
+        {CAMERAS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onView(id)}
+            className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${view === id && !follow ? 'bg-azure/25 text-white' : 'text-mute hover:text-white'}`}
+          >
+            <Icon size={16} aria-hidden />
+            <span className="hidden sm:inline">{label}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onFollow}
+          className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${follow ? 'bg-azure/25 text-white' : 'text-mute hover:text-white'}`}
+        >
+          <Crosshair size={16} aria-hidden />
+          <span className="hidden sm:inline">За роботом</span>
+        </button>
+      </div>
+
+      {/* перед матчем */}
+      {phase === 'ready' && (
+        <div className="absolute inset-x-3 bottom-4 flex justify-center">
+          <div className="game-panel fade-up flex w-full max-w-3xl flex-wrap items-center gap-4 rounded-2xl p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-azure/20 text-azure">
+                <Bot size={26} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-lg uppercase leading-tight">{team}</p>
+                <p className="truncate text-sm text-mute">робот: {robotName}</p>
+              </div>
+            </div>
+            <div className="flex gap-1.5 rounded-xl bg-black/30 p-1">
+              {PROGRAMS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onProgramChange(id)}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${program === id ? 'bg-white/15 text-white' : 'text-mute hover:text-white'}`}
+                >
+                  <Icon size={16} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="game-cta ml-auto flex items-center gap-2 rounded-xl px-6 py-3 text-xl" onClick={onStart}>
+              <Play size={22} aria-hidden /> Старт матча
+            </button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'run' && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+          <button type="button" className="game-cta stop flex items-center gap-2 rounded-xl px-5 py-2.5" onClick={onStop}>
+            <Square size={18} aria-hidden /> Стоп
+          </button>
+        </div>
+      )}
+
+      {phase === 'end' &&
+        (showResults ? (
+          <Results
+            score={score}
+            breakdown={breakdown}
+            endTime={endTime}
+            onAgain={onStart}
+            onReplay={() => {
+              setShowResults(false);
+              onReplay();
+            }}
+            onMenu={onMenu}
+          />
+        ) : (
+          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+            <button type="button" className="game-panel rounded-xl px-4 py-2.5 text-sm hover:border-azure" onClick={() => setShowResults(true)}>
+              Итоги
+            </button>
+            <button type="button" className="game-cta flex items-center gap-2 rounded-xl px-5 py-2.5" onClick={onStart}>
+              <Play size={18} aria-hidden /> Ещё матч
+            </button>
+          </div>
+        ))}
+    </>
+  );
+}

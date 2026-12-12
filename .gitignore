@@ -1,0 +1,6 @@
+node_modules
+dist
+# библиотека LDraw весит сотни мегабайт — не храним в git
+public/ldraw/*
+!public/ldraw/README.txt
+release/

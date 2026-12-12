@@ -1,0 +1,77 @@
+{
+  "name": "fll-route-studio",
+  "private": true,
+  "version": "0.7.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "desktop": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win nsis --x64 -c.win.signAndEditExecutable=true",
+    "dist:win-folder": "vite build && electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "@fontsource/exo-2": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "@micropython/micropython-webassembly-pyscript": "^1.29.0-6",
+    "@monaco-editor/react": "^4.6.0",
+    "@react-three/drei": "^9.117.3",
+    "@react-three/fiber": "^8.17.10",
+    "@react-three/postprocessing": "^2.16.3",
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^26.0.12",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.460.0",
+    "monaco-editor": "^0.52.2",
+    "postprocessing": "^6.36.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^4.0.0",
+    "three": "^0.170.0",
+    "vite": "^6.0.0"
+  },
+  "main": "electron/main.cjs",
+  "description": "Тренажёр FIRST LEGO League BIOGLOW: планировщик, физика, Робогейм, гараж",
+  "author": "EightTeens",
+  "build": {
+    "appId": "kz.eightteens.fllroutestudio",
+    "productName": "FLL Route Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json",
+      "!dist/ldraw/**"
+    ],
+    "extraResources": [
+      {
+        "from": "public/ldraw",
+        "to": "ldraw",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "electron/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "FLL Route Studio",
+      "artifactName": "FLL-Route-Studio-Setup-${version}.${ext}"
+    }
+  }
+}
