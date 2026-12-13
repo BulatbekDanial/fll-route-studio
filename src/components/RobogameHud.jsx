@@ -7,22 +7,24 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bot, Code2, Crosshair, Eye, LayoutGrid, Play, RotateCcw, Route, Square, Trophy, Video } from 'lucide-react';
 import { LogoMark } from './Logo.jsx';
 import { sfx } from '../lib/sfx.js';
+import { useT } from '../lib/i18n.js';
 
 const PROGRAMS = [
-  { id: 'match', label: 'Заезды из планировщика', icon: Route },
-  { id: 'code', label: 'Свой код', icon: Code2 },
+  { id: 'match', label: 'hud.program.match', icon: Route },
+  { id: 'code', label: 'hud.program.code', icon: Code2 },
 ];
 
 const CAMERAS = [
-  { id: 'arena', label: 'Трансляция', icon: Video },
-  { id: 'perspective', label: 'Над столом', icon: Eye },
-  { id: 'top', label: 'Сверху', icon: LayoutGrid },
+  { id: 'arena', label: 'hud.cam.arena', icon: Video },
+  { id: 'perspective', label: 'hud.cam.table', icon: Eye },
+  { id: 'top', label: 'hud.cam.top', icon: LayoutGrid },
 ];
 
 const pad = (n) => String(n).padStart(2, '0');
 export const clock = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
 
 function Scoreboard({ team, remaining, score, total, phase }) {
+  const { t } = useT();
   const left = Math.max(0, remaining);
   const hot = phase === 'run' && left <= 30;
   return (
@@ -39,12 +41,12 @@ function Scoreboard({ team, remaining, score, total, phase }) {
           </span>
         </div>
         <div className="flex flex-col items-center justify-center bg-gradient-to-r from-[#2c8a4a] to-[#3fbf6a] px-5 text-[#06140b]">
-          <span className="text-[10px] font-bold uppercase tracking-widest">очки</span>
+          <span className="text-[10px] font-bold uppercase tracking-widest">{t('hud.score')}</span>
           <span className="font-display text-3xl leading-none">{score}</span>
         </div>
       </div>
       <p className="mt-1 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-white/70 drop-shadow">
-        {phase === 'end' ? 'матч окончен' : 'BIOGLOW · стол A · Астана'}
+        {phase === 'end' ? t('hud.over') : t('hud.subtitle')}
       </p>
     </div>
   );
@@ -53,7 +55,7 @@ function Scoreboard({ team, remaining, score, total, phase }) {
 function Countdown({ value }) {
   return (
     <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
-      <span key={value} className={`countdown-num ${value === 'СТАРТ!' ? 'go' : ''}`}>
+      <span key={value} className={`countdown-num ${typeof value === 'string' ? 'go' : ''}`}>
         {value}
       </span>
     </div>
@@ -61,6 +63,7 @@ function Countdown({ value }) {
 }
 
 function Results({ score, breakdown, endTime, onAgain, onReplay, onMenu }) {
+  const { t, lang } = useT();
   const best = useRef(null);
   if (best.current == null) {
     try {
@@ -78,34 +81,34 @@ function Results({ score, breakdown, endTime, onAgain, onReplay, onMenu }) {
         <div className="flex items-center gap-3">
           <Trophy size={34} className="text-hubyellow" aria-hidden />
           <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-azure">итоги матча</p>
-            <p className="font-display text-2xl uppercase">{record ? 'Новый рекорд!' : 'Матч окончен'}</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-azure">{t('res.kicker')}</p>
+            <p className="font-display text-2xl uppercase">{record ? t('res.record') : t('res.over')}</p>
           </div>
           <div className="ml-auto text-right">
             <p className="font-display text-5xl leading-none text-[#7cf0a8]">{score}</p>
-            <p className="text-xs text-mute">очков · программа {clock(endTime)}</p>
+            <p className="text-xs text-mute">{t('res.points', { t: clock(endTime) })}</p>
           </div>
         </div>
         <div className="mt-5 max-h-[40vh] space-y-1.5 overflow-y-auto pr-1">
-          {breakdown.length === 0 && <p className="text-sm text-mute">Миссии не выполнены. Попробуйте другой маршрут или код.</p>}
+          {breakdown.length === 0 && <p className="text-sm text-mute">{t('res.none')}</p>}
           {breakdown.map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-2">
               <span className="w-10 font-mono text-xs font-bold text-azure">{m.id}</span>
-              <span className="flex-1 truncate text-sm">{m.name}</span>
+              <span className="flex-1 truncate text-sm">{lang === 'en' ? m.en ?? m.name : m.name}</span>
               <span className="font-display text-lg text-[#7cf0a8]">+{m.points}</span>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-mute">Лучший результат на этом компьютере: {Math.max(best.current, score)}</p>
+        <p className="mt-3 text-xs text-mute">{t('res.best', { n: Math.max(best.current, score) })}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <button type="button" className="game-cta flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-lg" onClick={onAgain}>
-            <Play size={20} aria-hidden /> Ещё матч
+            <Play size={20} aria-hidden /> {t('hud.again')}
           </button>
           <button type="button" className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 hover:bg-white/10" onClick={onReplay}>
-            <RotateCcw size={18} aria-hidden /> Повтор
+            <RotateCcw size={18} aria-hidden /> {t('hud.replay')}
           </button>
           <button type="button" className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 hover:bg-white/10" onClick={onMenu}>
-            <ArrowLeft size={18} aria-hidden /> Меню
+            <ArrowLeft size={18} aria-hidden /> {t('hud.menu')}
           </button>
         </div>
       </div>
@@ -134,6 +137,7 @@ export default function RobogameHud({
   follow,
   onFollow,
 }) {
+  const { t } = useT();
   const [go, setGo] = useState(false);
   const [showResults, setShowResults] = useState(true);
   const prev = useRef({ countdown: null, phase, warned: false });
@@ -176,12 +180,12 @@ export default function RobogameHud({
   return (
     <>
       {phase !== 'ready' && <Scoreboard team={team} remaining={remaining} total={total} score={score} phase={phase} />}
-      {countdown ? <Countdown value={countdown} /> : go && <Countdown value="СТАРТ!" />}
+      {countdown ? <Countdown value={countdown} /> : go && <Countdown value={t('hud.go')} />}
 
       {/* меню и камеры */}
       <div className="absolute left-3 top-3">
         <button type="button" className="game-panel flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:border-azure" onClick={onMenu}>
-          <ArrowLeft size={18} aria-hidden /> Меню
+          <ArrowLeft size={18} aria-hidden /> {t('hud.menu')}
         </button>
       </div>
       <div className="game-panel absolute right-3 top-16 flex flex-col gap-1 rounded-xl p-1.5 md:top-3">
@@ -193,7 +197,7 @@ export default function RobogameHud({
             className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${view === id && !follow ? 'bg-azure/25 text-white' : 'text-mute hover:text-white'}`}
           >
             <Icon size={16} aria-hidden />
-            <span className="hidden sm:inline">{label}</span>
+            <span className="hidden sm:inline">{t(label)}</span>
           </button>
         ))}
         <button
@@ -202,7 +206,7 @@ export default function RobogameHud({
           className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${follow ? 'bg-azure/25 text-white' : 'text-mute hover:text-white'}`}
         >
           <Crosshair size={16} aria-hidden />
-          <span className="hidden sm:inline">За роботом</span>
+          <span className="hidden sm:inline">{t('hud.cam.follow')}</span>
         </button>
       </div>
 
@@ -216,7 +220,7 @@ export default function RobogameHud({
               </span>
               <div className="min-w-0">
                 <p className="truncate font-display text-lg uppercase leading-tight">{team}</p>
-                <p className="truncate text-sm text-mute">робот: {robotName}</p>
+                <p className="truncate text-sm text-mute">{t('hud.robot', { name: robotName === 'Альфа' ? t('robot.alpha') : robotName })}</p>
               </div>
             </div>
             <div className="flex gap-1.5 rounded-xl bg-black/30 p-1">
@@ -228,12 +232,12 @@ export default function RobogameHud({
                   className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${program === id ? 'bg-white/15 text-white' : 'text-mute hover:text-white'}`}
                 >
                   <Icon size={16} aria-hidden />
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             <button type="button" className="game-cta ml-auto flex items-center gap-2 rounded-xl px-6 py-3 text-xl" onClick={onStart}>
-              <Play size={22} aria-hidden /> Старт матча
+              <Play size={22} aria-hidden /> {t('hud.start')}
             </button>
           </div>
         </div>
@@ -242,7 +246,7 @@ export default function RobogameHud({
       {phase === 'run' && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
           <button type="button" className="game-cta stop flex items-center gap-2 rounded-xl px-5 py-2.5" onClick={onStop}>
-            <Square size={18} aria-hidden /> Стоп
+            <Square size={18} aria-hidden /> {t('hud.stop')}
           </button>
         </div>
       )}
@@ -263,10 +267,10 @@ export default function RobogameHud({
         ) : (
           <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
             <button type="button" className="game-panel rounded-xl px-4 py-2.5 text-sm hover:border-azure" onClick={() => setShowResults(true)}>
-              Итоги
+              {t('hud.results')}
             </button>
             <button type="button" className="game-cta flex items-center gap-2 rounded-xl px-5 py-2.5" onClick={onStart}>
-              <Play size={18} aria-hidden /> Ещё матч
+              <Play size={18} aria-hidden /> {t('hud.again')}
             </button>
           </div>
         ))}

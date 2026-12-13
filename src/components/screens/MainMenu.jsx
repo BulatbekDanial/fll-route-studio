@@ -13,19 +13,12 @@ import Logo from '../Logo.jsx';
 import Showroom from '../Showroom.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 import { sfx } from '../../lib/sfx.js';
-import { useSettings } from '../../state/settingsStore.js';
+import { LANGS, useT } from '../../lib/i18n.js';
+import { updateSettings, useSettings } from '../../state/settingsStore.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 const IMG = (name) => `${import.meta.env.BASE_URL}menu/${name}`;
 
-const TIPS = [
-  'Enter на арене запускает матч, пробел — тоже.',
-  'В гараже можно загрузить робота из Studio (.io) — ИИ разберёт его по деталям.',
-  'Настройки → Логотипы: загрузите логотип команды, он появится на табло и в пите.',
-  'Камера «За роботом» помогает увидеть, где насадка задевает модели.',
-  'Если ноутбук тормозит, поставьте графику «Средняя» или «Низкая».',
-  'Свой код на Pybricks или SPIKE запускается в симуляторе с физикой.',
-];
 
 function readBest() {
   try {
@@ -37,6 +30,7 @@ function readBest() {
 
 /** Заставка: логотип и «нажмите любую клавишу» — один раз за запуск. */
 function Splash({ onDone }) {
+  const { t } = useT();
   useEffect(() => {
     const go = () => {
       sfx.go();
@@ -54,9 +48,9 @@ function Splash({ onDone }) {
       <div className="game-grid pointer-events-none absolute inset-0" aria-hidden />
       <div className="splash-in flex flex-col items-center gap-10">
         <Logo size={120} />
-        <p className="animate-pulse font-display text-sm uppercase tracking-[0.5em] text-white/70">нажмите любую клавишу</p>
+        <p className="animate-pulse font-display text-sm uppercase tracking-[0.5em] text-white/70">{t('menu.pressKey')}</p>
       </div>
-      <p className="absolute bottom-6 text-xs text-white/35">EightTeens · сезон 2026–2027</p>
+      <p className="absolute bottom-6 text-xs text-white/35">EightTeens · {t('menu.season')}</p>
     </div>
   );
 }
@@ -90,11 +84,13 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
   const [modelReady, setModelReady] = useState(false);
   const [tip, setTip] = useState(0);
   const { banners } = useSettings();
+  const { t, lang } = useT();
+  const tips = t('tips');
   const best = useMemo(readBest, []);
 
   useEffect(() => setModelReady(false), [activeFile]);
   useEffect(() => {
-    const id = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 6000);
+    const id = setInterval(() => setTip((n) => (n + 1) % 6), 6000);
     return () => clearInterval(id);
   }, []);
 
@@ -122,7 +118,7 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const initials = (team || 'К')
+  const initials = (team || 'T')
     .split(/\s+/)
     .map((w) => w[0])
     .join('')
@@ -142,6 +138,22 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
       <header className="relative z-10 flex items-center gap-4 px-6 py-4">
         <Logo size={46} subtitle={false} />
         <div className="ml-auto flex items-center gap-3">
+          <div className="flex rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur" role="group" aria-label="Language">
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                title={l.label}
+                onClick={() => {
+                  sfx.click();
+                  updateSettings({ lang: l.id });
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold ${lang === l.id ? 'bg-[#22d8c2] text-black' : 'text-white/70 hover:text-white'}`}
+              >
+                {l.short}
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-3 rounded-full border border-white/10 bg-black/40 py-1.5 pl-1.5 pr-4 backdrop-blur">
             {banners.team ? (
               <img src={banners.team} alt="" className="h-9 w-9 rounded-full bg-white object-contain p-0.5" />
@@ -149,16 +161,16 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
               <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#22d8c2] to-[#70a334] font-display text-sm text-black">{initials}</span>
             )}
             <div className="leading-tight">
-              <p className="font-semibold">{team || 'Команда'}</p>
+              <p className="font-semibold">{team || t('menu.team')}</p>
               <p className="flex items-center gap-1 text-xs text-white/60">
-                <Trophy size={12} className="text-[#f0e973]" aria-hidden /> рекорд {best}
+                <Trophy size={12} className="text-[#f0e973]" aria-hidden /> {t('menu.record', { n: best })}
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Настройки"
-            title="Настройки (S)"
+            aria-label={t('menu.settings')}
+            title={`${t('menu.settings')} (S)`}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-black/40 backdrop-blur hover:border-[#22d8c2]"
             onClick={() => {
               sfx.click();
@@ -176,42 +188,42 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
           <span className="mode-card-img" style={{ backgroundImage: `url(${IMG('arena.jpg')})` }} aria-hidden />
           <span className="mode-card-shade" aria-hidden />
           <span className="relative flex h-full flex-col justify-end p-5 text-left">
-            <span className="text-xs font-bold uppercase tracking-[0.35em] text-[#22d8c2]">Чемпионат · Астана</span>
-            <span className="font-display text-4xl uppercase leading-none tracking-wide">Робот-игра</span>
-            <span className="mt-1 text-sm text-white/75">Матч 2:30 на арене: табло, отсчёт, итоги и рекорд</span>
+            <span className="text-xs font-bold uppercase tracking-[0.35em] text-[#22d8c2]">{t('menu.robogame.kicker')}</span>
+            <span className="font-display text-4xl uppercase leading-none tracking-wide">{t('menu.robogame')}</span>
+            <span className="mt-1 text-sm text-white/75">{t('menu.robogame.sub')}</span>
             <span className="play-pill mt-4">
-              <Play size={18} fill="currentColor" aria-hidden /> Играть <kbd>Enter</kbd>
+              <Play size={18} fill="currentColor" aria-hidden /> {t('menu.play')} <kbd>Enter</kbd>
             </span>
           </span>
         </button>
         <div className="grid grid-cols-2 gap-3">
           <ModeCard
-            title="Гараж"
-            subtitle={robotsCount ? `роботов: ${robotsCount + 1}` : 'Альфа и ваши роботы'}
+            title={t('menu.garage')}
+            subtitle={robotsCount ? t('menu.garage.count', { n: robotsCount + 1 }) : t('menu.garage.sub')}
             image={IMG('garage.jpg')}
             icon={Wrench}
             hotkey="2"
             onClick={() => open('garage')}
             className="h-40"
           />
-          <ModeCard title="Тренировка" subtitle="маршруты, код, физика" image={IMG('training.jpg')} icon={Cpu} hotkey="3" onClick={() => open('training')} className="h-40" />
+          <ModeCard title={t('menu.training')} subtitle={t('menu.training.sub')} image={IMG('training.jpg')} icon={Cpu} hotkey="3" onClick={() => open('training')} className="h-40" />
         </div>
       </main>
 
       {/* имя робота и карточка сезона справа внизу */}
       <aside className="absolute bottom-16 right-6 z-10 hidden w-72 space-y-3 lg:block">
         <div className="pointer-events-none text-right">
-          <p className="text-xs uppercase tracking-[0.4em] text-[#22d8c2]">робот</p>
-          <p className="font-display text-3xl uppercase tracking-wide drop-shadow-lg">{activeRobot?.name || 'Альфа'}</p>
-          <p className="text-sm text-white/60">{activeRobot ? 'из гаража' : 'база + насадка · по умолчанию'}</p>
+          <p className="text-xs uppercase tracking-[0.4em] text-[#22d8c2]">{t('menu.robot')}</p>
+          <p className="font-display text-3xl uppercase tracking-wide drop-shadow-lg">{activeRobot?.name || t('robot.alpha')}</p>
+          <p className="text-sm text-white/60">{activeRobot ? t('menu.robot.garage') : t('menu.robot.default')}</p>
         </div>
         <div className="season-card hidden rounded-2xl p-4 2xl:block">
-          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-black/60">сезон 2026–2027</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-black/60">{t('menu.season')}</p>
           <p className="font-display text-3xl uppercase italic leading-none text-black">Bioglow</p>
           <div className="mt-3 rounded-xl bg-black/70 p-3 text-sm text-white/85">
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-[#c6de94]">совет</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-[#c6de94]">{t('menu.tip')}</p>
             <p key={tip} className="fade-up min-h-[40px]">
-              {TIPS[tip]}
+              {tips[tip % tips.length]}
             </p>
           </div>
         </div>
@@ -220,19 +232,19 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
       {/* подсказки клавиш */}
       <footer className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-white/10 bg-black/55 px-6 py-2.5 text-xs text-white/60 backdrop-blur">
         <span className="flex items-center gap-1.5">
-          <kbd className="key">Enter</kbd> Играть
+          <kbd className="key">Enter</kbd> {t('menu.play')}
         </span>
         <span className="flex items-center gap-1.5">
-          <kbd className="key">2</kbd> Гараж
+          <kbd className="key">2</kbd> {t('menu.garage')}
         </span>
         <span className="flex items-center gap-1.5">
-          <kbd className="key">3</kbd> Тренировка
+          <kbd className="key">3</kbd> {t('menu.training')}
         </span>
         <span className="flex items-center gap-1.5">
-          <kbd className="key">S</kbd> Настройки
+          <kbd className="key">S</kbd> {t('menu.settings')}
         </span>
         <span className="ml-auto flex items-center gap-2">
-          <span className="flag-kz" aria-hidden /> Чемпионат Центральной Азии · Астана
+          <span className="flag-kz" aria-hidden /> {t('menu.championship')}
           <ChevronRight size={12} aria-hidden /> v{VERSION}
         </span>
       </footer>

@@ -15,6 +15,9 @@ import '@fontsource/roboto/900-italic.css';
 import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/jetbrains-mono/800.css';
 import './index.css';
+import { installHeightFog } from './lib/heightFog.js';
+
+installHeightFog();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

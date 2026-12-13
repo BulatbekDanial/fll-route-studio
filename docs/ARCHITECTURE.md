@@ -15,6 +15,23 @@
 4. Кадры пишутся с частотой 30 Гц и приходят пачками; `components/PhysicsRig.jsx`
    проигрывает запись с перемоткой, `physics/bioglowRules.js` считает очки по состоянию моделей.
 
+## Графика
+
+`components/Graphics.jsx` собирает конвейер по уровню качества (`low`, `medium`, `high`, `ultra`):
+
+- освещение от HDRI-панорамы (`hall` для арены, `lobby` для тренировки и меню) через drei `Environment`;
+- `SceneUpgrade` раз в ~0.7 с включает тени новым мешам и (от `high`) добавляет однотонным
+  материалам микрорельеф из `lib/pbrTextures.js`;
+- постобработка pmndrs: N8AO (SSAO), Bloom только для пикселей ярче 1.0, ACES Filmic,
+  виньетка, SMAA; на `ultra` — TiltShift2, зерно и аберрация;
+- мягкие тени PCSS (drei `SoftShadows`) на `ultra`;
+- `lib/heightFog.js` подменяет куски шейдеров тумана three.js: туман зависит от высоты;
+- drei `PerformanceMonitor` снижает разрешение рендера при падении частоты кадров.
+
+Отражения пола — плоские (`MeshReflectorMaterial`): в pmndrs postprocessing нет SSR, а
+классическая глубина резкости по буферу глубины конфликтует с N8AO в WebGL, поэтому вместо
+неё размытие краёв кадра.
+
 ## Экраны
 
 `Root.jsx` переключает экраны: главное меню, гараж, Робогейм (арена) и тренировка.
@@ -56,7 +73,11 @@ src/
   components/AlphaRobot.jsx        робот «Альфа» с насадкой (порты C, D) — по умолчанию
   components/Logo.jsx, public/logo.svg   логотип
   components/Showroom.jsx          подиум с роботом (меню, гараж)
-  components/arena/                текстуры арены и табло экрана
+  components/arena/                текстуры арены, оформление зала (eventArt.js), табло
+  components/Graphics.jsx          конвейер рендера по уровню качества
+  lib/pbrTextures.js               процедурные PBR-текстуры
+  lib/heightFog.js                 туман по высоте
+  lib/i18n.js                      русский и английский интерфейс
   lib/sfx.js                       звуки (WebAudio, без файлов)
   components/screens/              главное меню и гараж
   components/Arena.jsx             арена: трибуны, экран с таймером

@@ -88,22 +88,22 @@ export function drawTv(g, tv, w, h, img = {}) {
   g.fillText('BIOGLOW', tx, 40);
   g.font = brand(26, 700);
   g.fillStyle = BIO.lime;
-  g.fillText('ЧЕМПИОНАТ ЦЕНТРАЛЬНОЙ АЗИИ · АСТАНА', tx, 78);
+  g.fillText('CENTRAL ASIA CHAMPIONSHIP · ASTANA', tx, 78);
   g.textAlign = 'right';
   g.font = brand(40);
   g.fillStyle = '#ffffff';
-  g.fillText('РОБОТ-ИГРА · СТОЛ 1', w - 30, 42);
+  g.fillText('ROBOT GAME · TABLE 1', w - 30, 42);
   if (status === 'run') {
     g.fillStyle = '#ff4d5e';
     g.beginPath();
     g.arc(w - 170, 79, 10, 0, Math.PI * 2);
     g.fill();
     g.font = `800 28px ${UI}`;
-    g.fillText('В ЭФИРЕ', w - 30, 80);
+    g.fillText('LIVE', w - 30, 80);
   } else {
     g.font = `700 26px ${UI}`;
     g.fillStyle = '#b9c9bd';
-    g.fillText('МАТЧ 1 · КВАЛИФИКАЦИЯ', w - 30, 80);
+    g.fillText('MATCH 1 · QUALIFICATION', w - 30, 80);
   }
 
   // карточка команды
@@ -122,18 +122,18 @@ export function drawTv(g, tv, w, h, img = {}) {
     g.restore();
     g.fillStyle = '#b9c9bd';
     g.font = `700 26px ${UI}`;
-    g.fillText('Казахстан', 290, 230);
+    g.fillText('Kazakhstan', 290, 230);
   }
   g.fillStyle = BIO.teal;
   g.font = `800 24px ${UI}`;
-  g.fillText('КОМАНДА', 70, 360);
+  g.fillText('TEAM', 70, 360);
   g.fillStyle = '#fff';
   const team = (tv.team ?? '').toUpperCase();
   fit(g, team, 330, 60, (s) => brand(s));
   g.fillText(team, 70, 410);
   g.fillStyle = BIO.teal;
   g.font = `800 24px ${UI}`;
-  g.fillText('РОБОТ', 70, 480);
+  g.fillText('ROBOT', 70, 480);
   g.fillStyle = '#fff';
   fit(g, tv.robot ?? '', 330, 44, (s) => `700 ${s}px ${UI}`);
   g.fillText(tv.robot ?? '', 70, 528);
@@ -143,7 +143,7 @@ export function drawTv(g, tv, w, h, img = {}) {
   g.textAlign = 'center';
   g.fillStyle = BIO.lime;
   g.font = `800 26px ${UI}`;
-  g.fillText('ОЧКИ', w - 235, 195);
+  g.fillText('SCORE', w - 235, 195);
   g.font = brand(210);
   g.fillStyle = '#ffffff';
   g.shadowColor = BIO.green;
@@ -153,8 +153,8 @@ export function drawTv(g, tv, w, h, img = {}) {
   const done = (tv.missions ?? []).filter((m) => /^M\d/.test(m.id)).length;
   g.font = `700 28px ${UI}`;
   g.fillStyle = '#b9c9bd';
-  g.fillText(`миссий: ${done}`, w - 235, 480);
-  g.fillText('максимум 520', w - 235, 525);
+  g.fillText(`missions: ${done}`, w - 235, 480);
+  g.fillText('max 520', w - 235, 525);
 
   // центр: кольцо времени и таймер
   const cx = w / 2;
@@ -178,7 +178,7 @@ export function drawTv(g, tv, w, h, img = {}) {
     g.shadowBlur = 0;
     g.font = brand(40);
     g.fillStyle = '#fff';
-    g.fillText('ПРИГОТОВИТЬСЯ', cx, cy + R + 60);
+    g.fillText('GET READY', cx, cy + R + 60);
   } else {
     g.strokeStyle = accent;
     g.shadowColor = accent;
@@ -199,7 +199,7 @@ export function drawTv(g, tv, w, h, img = {}) {
     g.shadowBlur = 36;
     g.fillText(clock(Math.ceil(remaining)), cx, cy + 6);
     g.shadowBlur = 0;
-    const label = { ready: 'ГОТОВЫ К МАТЧУ', run: 'МАТЧ ИДЁТ', end: 'МАТЧ ОКОНЧЕН' }[status] ?? '';
+    const label = { ready: 'READY', run: 'MATCH IN PROGRESS', end: 'MATCH OVER' }[status] ?? '';
     g.font = brand(44);
     g.fillStyle = status === 'end' ? BIO.yellow : BIO.lime;
     g.fillText(label, cx, cy + 120);
@@ -216,7 +216,7 @@ export function drawTv(g, tv, w, h, img = {}) {
     g.font = brand(34, 700);
     g.fillStyle = '#d6e6d0';
     g.fillText(
-      status === 'end' ? 'Миссии не засчитаны — до следующего матча!' : 'ОТКРЫТИЕ · ИННОВАЦИИ · ВЛИЯНИЕ · ИНКЛЮЗИЯ · КОМАНДА · ВЕСЕЛЬЕ',
+      status === 'end' ? 'No missions scored — see you next match!' : 'DISCOVERY · INNOVATION · IMPACT · INCLUSION · TEAMWORK · FUN',
       40,
       h - 54,
     );
@@ -263,10 +263,10 @@ export function drawSidePanel(g, w, h, side, eventImg) {
     }
     g.font = brand(44, 700);
     g.fillStyle = BIO.lime;
-    g.fillText('сезон 2026–2027', w / 2, 520);
+    g.fillText('2026–2027 season', w / 2, 520);
     g.font = brand(34, 700);
     g.fillStyle = BIO.orchid;
-    g.fillText('экосистемы мира', w / 2, 590);
+    g.fillText('ecosystems of the world', w / 2, 590);
   } else {
     g.save();
     g.translate(60, 90);
@@ -275,10 +275,10 @@ export function drawSidePanel(g, w, h, side, eventImg) {
     g.restore();
     g.fillStyle = '#ffffff';
     g.font = brand(110);
-    g.fillText('АСТАНА', w / 2, 430);
+    g.fillText('ASTANA', w / 2, 430);
     g.font = brand(40, 700);
     g.fillStyle = BIO.lime;
-    g.fillText('Центральная Азия', w / 2, 510);
+    g.fillText('Central Asia', w / 2, 510);
     g.fillStyle = BIO.yellow;
     g.font = brand(140);
     g.fillText('2027', w / 2, 660);

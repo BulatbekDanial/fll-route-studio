@@ -17,14 +17,15 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, OrbitControls } from '@react-three/drei';
+import { Html, Line, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { BOUNDS, LAUNCH_AREAS, MAT, TABLE } from '../config/fieldConfig.js';
 import { motorAnglesAt, poseAt } from '../lib/pathPlanner.js';
 import PhysicsRig from './PhysicsRig.jsx';
-import { PostFX, ShadowSetup, StudioEnvironment } from './Graphics.jsx';
+import { PostFX, SceneEnvironment, SceneUpgrade, Shadows, rank } from './Graphics.jsx';
 import { useSettings } from '../state/settingsStore.js';
 import Arena from './Arena.jsx';
+import { woodMaterial } from '../lib/pbrTextures.js';
 
 const DEG = Math.PI / 180;
 const W = MAT.width;
@@ -49,39 +50,48 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 export default function FllMapScene({ children, extras, onSelectWaypoint, arena = false, tvRef, ...props }) {
   const missionRootRef = useRef(null);
   const { quality } = useSettings();
-  const fx = quality !== 'low';
+  const level = rank(quality);
+  const fx = level > 0;
+  const [dpr, setDpr] = useState(1.5);
+  const shadowSize = level >= 3 ? 4096 : 2048;
   return (
     <Canvas
-      key={fx ? 'fx' : 'plain'}
-      dpr={[1, 2]}
+      key={quality}
+      dpr={fx ? dpr : [1, 2]}
       shadows={fx}
-      gl={{ antialias: !fx }}
-      camera={{ position: [W / 2, 1500, 1250], fov: 45, near: 5, far: 30000 }}
+      gl={{ antialias: !fx, powerPreference: 'high-performance' }}
+      camera={{ position: [W / 2, 1500, 1250], fov: 45, near: 5, far: 40000 }}
       onPointerMissed={() => onSelectWaypoint?.(null)}
     >
-      <color attach="background" args={[arena ? '#070a10' : '#1d2023']} />
+      {/* частота кадров проседает — снижаем разрешение рендера, растёт — возвращаем */}
+      {fx && <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(Math.min(2, window.devicePixelRatio || 1.5))} flipflops={3} onFallback={() => setDpr(1)} />}
+      <color attach="background" args={[arena ? '#d9dde1' : '#1d2023']} />
       {arena && <Arena tvRef={tvRef} mapImageUrl={props.mapImageUrl} quality={quality} />}
-      {fx && <StudioEnvironment arena={arena} />}
-      <ShadowSetup enabled={fx} />
-      <hemisphereLight args={['#ffffff', '#3a3f45', fx ? 0.7 : 1.15]} />
+      {fx && <SceneEnvironment hdri={arena ? 'hall' : 'lobby'} intensity={arena ? 0.42 : 0.55} rotation={[0, Math.PI / 3, 0]} />}
+      <SceneUpgrade quality={quality} />
+      <Shadows quality={quality} />
+      <hemisphereLight args={['#fff8ee', '#5a4f45', fx ? (arena ? 0.18 : 0.5) : 1.15]} />
+      {/* «солнце» через световой фонарь крыши: тёплое, сверху сбоку */}
       <directionalLight
-        position={[W * 0.3, 2400, 900]}
-        intensity={fx ? 1.15 : 1.5}
+        position={[W * 0.3 - 900, 3200, 1400]}
+        color={fx ? '#fff1dc' : '#ffffff'}
+        intensity={fx ? (arena ? 0.95 : 1.2) : 1.5}
         castShadow={fx}
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={1.5}
-        shadow-camera-left={-1900}
-        shadow-camera-right={1900}
-        shadow-camera-top={1900}
-        shadow-camera-bottom={-1900}
+        shadow-mapSize={[shadowSize, shadowSize]}
+        shadow-bias={-0.00025}
+        shadow-normalBias={1.2}
+        shadow-radius={4}
+        shadow-camera-left={-2200}
+        shadow-camera-right={2200}
+        shadow-camera-top={2200}
+        shadow-camera-bottom={-2200}
         shadow-camera-near={100}
-        shadow-camera-far={6000}
+        shadow-camera-far={8000}
       >
         <object3D attach="target" position={[W / 2, 0, -H / 2]} />
       </directionalLight>
-      <directionalLight position={[W, 1200, -H - 600]} intensity={0.45} />
-      <Table />
+      <directionalLight position={[W, 1200, -H - 600]} intensity={fx ? 0.25 : 0.45} color="#dfe8ff" />
+      <Table wood={fx} />
       <group ref={missionRootRef}>{extras}</group>
       <SceneContents onSelectWaypoint={onSelectWaypoint} missionRootRef={missionRootRef} {...props}>
         {children}
@@ -370,7 +380,7 @@ function FieldMat({ imageUrl, onMapError }) {
   );
 }
 
-function Table() {
+function Table({ wood = false }) {
   const { wallHeight: h, wallThickness: t } = TABLE;
   const cx = (BOUNDS.minX + BOUNDS.maxX) / 2;
   const walls = [
@@ -381,12 +391,19 @@ function Table() {
   ];
   return (
     <group>
-      {walls.map((wall, i) => (
-        <mesh key={i} position={wall.position}>
-          <boxGeometry args={wall.size} />
-          <meshStandardMaterial color="#2b2e33" roughness={0.7} />
-        </mesh>
-      ))}
+      {walls.map((wall, i) =>
+        wood ? (
+          // борта из берёзовой фанеры, как на настоящих столах
+          <mesh key={i} position={wall.position} material={woodMaterial(Math.max(wall.size[0], wall.size[2]), h)}>
+            <boxGeometry args={wall.size} />
+          </mesh>
+        ) : (
+          <mesh key={i} position={wall.position}>
+            <boxGeometry args={wall.size} />
+            <meshStandardMaterial color="#2b2e33" roughness={0.7} />
+          </mesh>
+        ),
+      )}
       <mesh position={[cx, -12, -H / 2]}>
         <boxGeometry args={[TABLE.width + 2 * t + 120, 22, H + 2 * t + 120]} />
         <meshStandardMaterial color="#24272b" roughness={0.9} />

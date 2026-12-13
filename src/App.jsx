@@ -872,6 +872,7 @@ export default function App({ screen = 'training', garageFile = null, garageName
     ? SCORING.filter((sec) => physicsScore?.bySection[sec.id] > 0).map((sec) => ({
         id: sec.id,
         name: missionById[sec.id]?.ru ?? sec.title ?? sec.id,
+        en: missionById[sec.id]?.name ?? sec.title ?? sec.id,
         points: physicsScore.bySection[sec.id],
       }))
     : NO_POINTS;

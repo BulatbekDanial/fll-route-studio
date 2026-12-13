@@ -6,7 +6,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, MeshReflectorMaterial, OrbitControls, Sparkles } from '@react-three/drei';
 import { useRef } from 'react';
 import * as THREE from 'three';
-import { PostFX, StudioEnvironment } from './Graphics.jsx';
+import { PostFX, SceneEnvironment, SceneUpgrade, Shadows, rank } from './Graphics.jsx';
 import { useSettings } from '../state/settingsStore.js';
 
 const TEAL = '#22d8c2';
@@ -44,14 +44,14 @@ function Podium({ reflect }) {
     <group>
       <mesh position-y={-9} receiveShadow>
         <cylinderGeometry args={[200, 215, 18, 96]} />
-        <meshStandardMaterial color="#121a17" roughness={0.3} metalness={0.6} />
+        <meshStandardMaterial color="#121a17" roughness={0.3} metalness={0.6} userData={{ noMicro: true }} />
       </mesh>
       <mesh position-y={0.4} rotation-x={-Math.PI / 2} receiveShadow>
         <circleGeometry args={[192, 96]} />
         {reflect ? (
-          <MeshReflectorMaterial resolution={512} blur={[200, 60]} mixBlur={0.8} mixStrength={3} mirror={0.5} color="#0e1513" roughness={0.5} metalness={0.5} />
+          <MeshReflectorMaterial resolution={512} blur={[200, 60]} mixBlur={0.8} mixStrength={3} mirror={0.5} color="#0e1513" roughness={0.5} metalness={0.5} userData={{ noMicro: true }} />
         ) : (
-          <meshStandardMaterial color="#0e1513" roughness={0.4} metalness={0.4} />
+          <meshStandardMaterial color="#0e1513" roughness={0.4} metalness={0.4} userData={{ noMicro: true }} />
         )}
       </mesh>
       <mesh position-y={0.8} rotation-x={-Math.PI / 2}>
@@ -82,19 +82,22 @@ export default function Showroom({
   className = '',
 }) {
   const { quality } = useSettings();
-  const fx = quality !== 'low';
+  const level = rank(quality);
+  const fx = level > 0;
   return (
     <div className={className}>
       <Canvas key={quality} shadows={fx} dpr={[1, 2]} camera={{ position: camera, fov: 36, near: 1, far: 12000 }} gl={{ alpha: true, antialias: !fx }}>
         <fog attach="fog" args={['#070b0a', 900, 3200]} />
-        {fx && <StudioEnvironment />}
+        {fx && <SceneEnvironment hdri="lobby" intensity={0.5} />}
+        <SceneUpgrade quality={quality} />
+        <Shadows quality={quality} />
         <hemisphereLight args={['#e8fff6', '#141c19', fx ? 0.5 : 0.9]} />
         <directionalLight position={[300, 520, 260]} intensity={2} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-camera-left={-300} shadow-camera-right={300} shadow-camera-top={300} shadow-camera-bottom={-300} />
         <pointLight position={[-280, 180, -220]} intensity={70000} color={TEAL} />
         <pointLight position={[280, 140, -240]} intensity={60000} color={ORCHID} />
         <spotLight position={[0, 650, 0]} angle={0.42} penumbra={0.8} intensity={260000} color="#ffffff" castShadow />
         <Turntable spin={spin}>{children}</Turntable>
-        <Podium reflect={quality === 'high'} />
+        <Podium reflect={level >= 2} />
         {!fx && <ContactShadows position={[0, 0.9, 0]} opacity={0.6} scale={500} blur={2.4} far={160} />}
         <Sparkles count={80} scale={[700, 400, 700]} position={[0, 180, 0]} size={5} speed={0.25} color={LIME} />
         {orbit && <Orbit radius={Math.hypot(camera[0], camera[2])} height={camera[1]} target={target} shift={shift} />}

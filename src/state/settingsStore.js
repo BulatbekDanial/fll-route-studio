@@ -9,8 +9,9 @@ const KEY = 'fll-route-studio:settings';
 
 export const QUALITY = [
   { id: 'low', label: 'Низкая', hint: 'без эффектов — для слабых ноутбуков' },
-  { id: 'medium', label: 'Средняя', hint: 'свечение и сглаживание' },
-  { id: 'high', label: 'Высокая', hint: 'отражения, мягкие тени, объёмный свет' },
+  { id: 'medium', label: 'Средняя', hint: 'освещение HDRI, тени, сглаживание' },
+  { id: 'high', label: 'Высокая', hint: 'отражения, затенение в углах, микрорельеф' },
+  { id: 'ultra', label: 'Ультра', hint: 'мягкие тени, глубина резкости, зерно плёнки' },
 ];
 
 /** Места на арене, куда встают картинки пользователя. */
@@ -21,7 +22,7 @@ export const BANNER_SLOTS = [
   { id: 'sponsor2', label: 'Спонсор 2', hint: 'юбки столов и борта' },
 ];
 
-const DEFAULTS = { quality: 'high', volume: 0.8, banners: {} };
+const DEFAULTS = { quality: 'high', volume: 0.8, banners: {}, lang: 'ru' };
 
 let state = load();
 const listeners = new Set();
