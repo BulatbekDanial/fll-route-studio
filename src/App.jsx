@@ -1,11 +1,12 @@
 /**
- * Foxline Robot Studio (бывшая FLL Route Studio) — главный экран.
+ * FIRST ROUTE (раньше FLL Route Studio) — главный экран.
  *
  * Слева панель с вкладками (Поле, Робот, Маршрут, Матч, Счёт, Код), справа 3D-сцена стола.
  * Здесь живёт всё состояние: заезды с историей отмены, параметры робота, настройки,
  * счёт, журнал тренировок. План движения (buildPlan) считается один раз и идёт в анимацию,
  * проверку маршрута, разброс, автосчёт и генератор кода.
  */
+import PhotoBackdrop from './components/PhotoBackdrop.jsx';
 import FullscreenButton from './components/FullscreenButton.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -733,7 +734,7 @@ export default function App({ screen = 'training', garageFile = null, garageName
       } else if (Array.isArray(data.waypoints)) {
         importRunData(data, file.name.replace(/\.json$/i, ''));
       } else {
-        throw new Error('это не проект и не заезд Foxline Robot Studio');
+        throw new Error('это не проект и не заезд FIRST ROUTE');
       }
     } catch (error) {
       notify(`Не удалось открыть файл: ${error.message}`, 'error');
@@ -901,7 +902,7 @@ export default function App({ screen = 'training', garageFile = null, garageName
           {onMenu && <Button variant="icon" icon={ArrowLeft} aria-label="Главное меню" title="Главное меню" onClick={onMenu} />}
           <LogoMark size={32} />
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-base uppercase leading-tight tracking-wide text-white">Foxline · тренировка</h1>
+            <h1 className="font-display text-base uppercase leading-tight tracking-wide text-white">FIRST ROUTE · тренировка</h1>
             <p className="truncate text-xs text-mute">
               {map?.name ?? 'Своё изображение'} · {activeRun.name || 'Без названия'}
             </p>
@@ -1058,7 +1059,8 @@ export default function App({ screen = 'training', garageFile = null, garageName
       )}
 
       {/* ---------------------------- 3D-сцена ---------------------------- */}
-      <main className="relative min-h-0 flex-1">
+      <main className="relative min-h-0 flex-1 bg-[#0b0f12]">
+        {!robogame && <PhotoBackdrop photo="banner" dim={0.32} blur={7} position="center 30%" />}
         <FllMapScene
           extras={extras}
           mapImageUrl={mapImageUrl}
@@ -1101,6 +1103,7 @@ export default function App({ screen = 'training', garageFile = null, garageName
         {robogame && (
           <RobogameHud
             robotName={garageName || robotFile?.name}
+            robotHeight={robot.height}
             team={team}
             program={rgProgram}
             onProgramChange={setRgProgram}

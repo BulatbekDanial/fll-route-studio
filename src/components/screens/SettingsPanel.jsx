@@ -101,7 +101,7 @@ export default function SettingsPanel({ team, onTeam, onClose }) {
                   type="button"
                   onClick={() => {
                     sfx.click();
-                    updateSettings({ quality: q.id });
+                    updateSettings({ quality: q.id, qualityAuto: false });
                   }}
                   className={`rounded-xl border p-3 text-left transition ${settings.quality === q.id ? 'border-[#22d8c2] bg-[#22d8c2]/15' : 'border-white/10 hover:bg-white/5'}`}
                 >
@@ -110,6 +110,10 @@ export default function SettingsPanel({ team, onTeam, onClose }) {
                 </button>
               ))}
             </div>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={settings.qualityAuto !== false} onChange={(e) => updateSettings({ qualityAuto: e.target.checked })} />
+              {t('settings.autoQuality')}
+            </label>
           </Section>
 
           <Section icon={Volume2} title={t('settings.sound')}>

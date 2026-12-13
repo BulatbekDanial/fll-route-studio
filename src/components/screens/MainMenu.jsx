@@ -8,6 +8,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import FullscreenButton from '../FullscreenButton.jsx';
 import { BRAND } from '../../config/brand.js';
+import PhotoBackdrop from '../PhotoBackdrop.jsx';
+import CoreValues from '../CoreValues.jsx';
 import { ChevronRight, Cpu, Play, Settings, Trophy, Wrench } from 'lucide-react';
 import AlphaRobot from '../AlphaRobot.jsx';
 import LDrawLoaderComponent from '../LDrawLoaderComponent.jsx';
@@ -18,7 +20,7 @@ import { sfx } from '../../lib/sfx.js';
 import { LANGS, useT } from '../../lib/i18n.js';
 import { updateSettings, useSettings } from '../../state/settingsStore.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 const IMG = (name) => `${import.meta.env.BASE_URL}menu/${name}`;
 
 
@@ -130,8 +132,9 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
 
   return (
     <div className="relative h-full overflow-hidden bg-[#050807] text-white">
+      <PhotoBackdrop photo="hall" dim={0.42} blur={3} position="center 35%" />
       {/* робот на подиуме во весь экран */}
-      <Showroom className="absolute inset-0" controls={false} orbit shift={150} camera={[620, 270, 620]} target={[0, 70, 0]}>
+      <Showroom className="absolute inset-0" floor={false} controls={false} orbit shift={150} camera={[620, 270, 620]} target={[0, 70, 0]}>
         {activeFile && <LDrawLoaderComponent file={activeFile} libraryPath={libraryPath} onStatus={(s) => setModelReady(s.state === 'ready')} />}
         {(!activeFile || !modelReady) && <AlphaRobot idle />}
       </Showroom>
@@ -188,6 +191,8 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
         </div>
       </header>
 
+      <CoreValues className="relative z-10 px-6 lg:pl-10" />
+
       {/* карточки режимов */}
       <main className="relative z-10 flex h-[calc(100%-140px)] flex-col justify-center gap-3 px-6 lg:w-[560px] lg:pl-10">
         <button type="button" onMouseEnter={sfx.hover} onClick={() => open('robogame')} className="mode-card mode-card-hero group h-56">
@@ -197,6 +202,7 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
             <span className="text-xs font-bold uppercase tracking-[0.35em] text-[#22d8c2]">{t('menu.robogame.kicker')}</span>
             <span className="font-display text-4xl uppercase leading-none tracking-wide">{t('menu.robogame')}</span>
             <span className="mt-1 text-sm text-white/75">{t('menu.robogame.sub')}</span>
+            <span className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#c6de94]">{t('menu.facts')}</span>
             <span className="play-pill mt-4">
               <Play size={18} fill="currentColor" aria-hidden /> {t('menu.play')} <kbd>Enter</kbd>
             </span>

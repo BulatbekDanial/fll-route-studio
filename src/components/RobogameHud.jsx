@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import FullscreenButton from './FullscreenButton.jsx';
+import CoreValues from './CoreValues.jsx';
 import { ArrowLeft, Bot, Code2, Crosshair, Eye, LayoutGrid, Play, RotateCcw, Route, Square, Trophy, Video } from 'lucide-react';
 import { LogoMark } from './Logo.jsx';
 import { sfx } from '../lib/sfx.js';
@@ -101,6 +102,7 @@ function Results({ score, breakdown, endTime, onAgain, onReplay, onMenu }) {
           ))}
         </div>
         <p className="mt-3 text-xs text-mute">{t('res.best', { n: Math.max(best.current, score) })}</p>
+        <p className="mt-2 rounded-lg border border-[#9be15d]/25 bg-[#9be15d]/10 px-3 py-2 text-xs text-[#d7f5b5]">{t('end.gp')}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <button type="button" className="game-cta flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-lg" onClick={onAgain}>
             <Play size={20} aria-hidden /> {t('hud.again')}
@@ -119,6 +121,7 @@ function Results({ score, breakdown, endTime, onAgain, onReplay, onMenu }) {
 
 export default function RobogameHud({
   robotName,
+  robotHeight,
   team,
   program,
   onProgramChange,
@@ -212,7 +215,24 @@ export default function RobogameHud({
         </button>
       </div>
 
-      {/* перед матчем */}
+      {/* перед матчем: проверка как на инспекции у судьи */}
+      {phase === 'ready' && (
+        <div className="game-panel fade-up absolute left-3 top-16 hidden w-72 space-y-2 rounded-2xl p-3 md:block">
+          <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-azure">{t('check.title')}</p>
+          {[
+            [t('check.launch'), true],
+            [t('check.height', { h: Math.round(robotHeight ?? 0) }), !robotHeight || robotHeight <= 305],
+            [t('check.models'), true],
+            [t('check.hands'), true],
+          ].map(([text, ok]) => (
+            <p key={text} className="flex items-start gap-2 text-sm">
+              <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${ok ? 'bg-[#9be15d] text-black' : 'bg-magenta text-white'}`}>{ok ? '✓' : '!'}</span>
+              <span className="text-white/85">{text}</span>
+            </p>
+          ))}
+          <CoreValues compact className="pt-1" />
+        </div>
+      )}
       {phase === 'ready' && (
         <div className="absolute inset-x-3 bottom-4 flex justify-center">
           <div className="game-panel fade-up flex w-full max-w-3xl flex-wrap items-center gap-4 rounded-2xl p-4">

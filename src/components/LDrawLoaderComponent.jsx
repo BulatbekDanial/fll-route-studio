@@ -25,6 +25,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
+import { mergeLDraw } from '../lib/mergeLDraw.js';
+import { useSettings } from '../state/settingsStore.js';
 import { LDrawConditionalLineMaterial } from 'three/examples/jsm/materials/LDrawConditionalLineMaterial.js';
 import {
   collectParts,
@@ -311,7 +313,13 @@ const parsedModels = new Map();
 
 function parseCached(key, make) {
   if (!parsedModels.has(key)) {
-    const p = make().then((groups) => {
+    const p = make().then(async (parsed) => {
+      // сотни деталей → несколько упрощённых мешей (по цвету): в разы меньше вызовов и треугольников
+      const groups = [];
+      for (const g of parsed) {
+        groups.push(await mergeLDraw(g));
+        disposeObject(g);
+      }
       groups.forEach((g) => g.traverse((o) => o.geometry && (o.geometry.userData.ldrawCached = true)));
       return groups;
     });
@@ -506,6 +514,14 @@ export default function LDrawLoaderComponent({
       if (attachmentRegistry.current === list) attachmentRegistry.current = [];
     };
   }, [model, attachments, yawOffsetDeg, attachmentRegistry]);
+
+  // Рёбра деталей — только от среднего качества: на слабой графике это лишняя нагрузка
+  const { quality } = useSettings();
+  useEffect(() => {
+    model?.container.traverse((o) => {
+      if (o.userData.ldrawEdges) o.visible = quality !== 'low';
+    });
+  }, [model, quality]);
 
   // Освобождаем геометрию прошлой модели
   useEffect(() => () => model && disposeObject(model.container), [model]);

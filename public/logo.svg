@@ -1,39 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Foxline: голова лисы из граней в шестиграннике-колесе, под ней — маршрут робота -->
+  <!-- FIRST ROUTE: буква R, проложенная как маршрут робота — старт, повороты, цель -->
   <defs>
-    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5ee0f0"/>
-      <stop offset="0.55" stop-color="#36aebf"/>
-      <stop offset="1" stop-color="#4cd97b"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151d24"/>
+      <stop offset="1" stop-color="#090d11"/>
     </linearGradient>
-    <radialGradient id="core" cx="0.4" cy="0.3" r="0.85">
-      <stop offset="0" stop-color="#1e4a58"/>
-      <stop offset="0.6" stop-color="#10242d"/>
-      <stop offset="1" stop-color="#071116"/>
-    </radialGradient>
-    <linearGradient id="route" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#5ee0f0"/>
-      <stop offset="1" stop-color="#4cd97b"/>
+    <linearGradient id="route" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3fe3cf"/>
+      <stop offset="1" stop-color="#9be15d"/>
     </linearGradient>
   </defs>
-  <path d="M256 22 L459 139 L459 373 L256 490 L53 373 L53 139 Z" fill="url(#core)" stroke="url(#rim)" stroke-width="22" stroke-linejoin="round"/>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="none" stroke="#2b3944" stroke-width="6"/>
+  <!-- сетка поля -->
+  <g stroke="#ffffff" stroke-opacity="0.05" stroke-width="3">
+    <path d="M96 176 H416 M96 256 H416 M96 336 H416 M176 96 V416 M256 96 V416 M336 96 V416"/>
+  </g>
   <!-- маршрут -->
-  <path d="M118 360 C 150 440, 362 440, 394 360" fill="none" stroke="url(#route)" stroke-width="16" stroke-linecap="round" stroke-dasharray="2 30"/>
-  <rect x="100" y="342" width="36" height="36" rx="8" fill="#0b1a20" stroke="#5ee0f0" stroke-width="8"/>
-  <path d="M380 336 L420 352 L392 384 Z" fill="#4cd97b" stroke="#4cd97b" stroke-width="8" stroke-linejoin="round"/>
-  <!-- уши -->
-  <path d="M150 238 L166 96 L240 200 Z" fill="#ff8a2a"/>
-  <path d="M362 238 L346 96 L272 200 Z" fill="#e5661a"/>
-  <path d="M174 206 L176 142 L216 198 Z" fill="#5a2108"/>
-  <path d="M338 206 L336 142 L296 198 Z" fill="#4a1b06"/>
-  <!-- лоб -->
-  <path d="M150 238 L240 200 L256 212 L256 292 L196 284 Z" fill="#ff9a3c"/>
-  <path d="M362 238 L272 200 L256 212 L256 292 L316 284 Z" fill="#f07a22"/>
-  <!-- белые щёки и морда -->
-  <path d="M150 238 L196 284 L256 292 L256 384 Z" fill="#f6f9fb"/>
-  <path d="M362 238 L316 284 L256 292 L256 384 Z" fill="#d9e3ea"/>
-  <!-- глаза и нос -->
-  <path d="M196 256 L236 268 L206 278 Z" fill="#0d1820"/>
-  <path d="M316 256 L276 268 L306 278 Z" fill="#0d1820"/>
-  <path d="M238 360 L274 360 L256 386 Z" fill="#0d1820"/>
+  <path d="M150 392 V136 H292 A62 62 0 0 1 292 260 H150 M240 260 L362 382" fill="none" stroke="url(#route)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- старт -->
+  <rect x="116" y="358" width="68" height="68" rx="14" fill="#090d11" stroke="#ffffff" stroke-width="10"/>
+  <!-- цель -->
+  <circle cx="378" cy="398" r="40" fill="#090d11" stroke="#ffffff" stroke-width="10"/>
+  <circle cx="378" cy="398" r="14" fill="#9be15d"/>
 </svg>

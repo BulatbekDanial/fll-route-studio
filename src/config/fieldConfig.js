@@ -51,7 +51,7 @@ export const DEFAULT_ROBOT = {
   axleTrack: 170, // мм между центрами шин (по модели Studio)
   length: 121,
   width: 200,
-  height: 89,
+  height: 67, // по модели Studio
   leftPort: 'A',
   rightPort: 'B',
   defaultSpeed: 300, // мм/с

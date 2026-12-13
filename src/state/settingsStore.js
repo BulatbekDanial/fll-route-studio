@@ -22,14 +22,40 @@ export const BANNER_SLOTS = [
   { id: 'sponsor2', label: 'Спонсор 2', hint: 'юбки столов и борта' },
 ];
 
-const DEFAULTS = { quality: 'high', volume: 0.8, banners: {}, lang: 'ru' };
+const DEFAULTS = { quality: 'medium', qualityAuto: true, volume: 0.8, banners: {}, lang: 'ru' };
+const QUALITY_VERSION = 2;
+
+/**
+ * Стартовое качество по видеокарте: встроенная Intel — низкое, встроенная AMD/Iris/Apple —
+ * среднее, дискретная — высокое. Дальше FpsGuard сам понижает качество, если кадров мало.
+ */
+function detectQuality() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return 'low';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (/swiftshader|llvmpipe|software|basic render|microsoft/.test(r)) return 'low';
+    if (/rtx|gtx|radeon rx|radeon pro|arc a|quadro|apple m\d (pro|max|ultra)/.test(r)) return 'high';
+    if (/iris|radeon|vega|apple/.test(r)) return 'medium';
+    if (/intel|uhd|hd graphics|mali|adreno|powervr/.test(r)) return 'low';
+    return 'medium';
+  } catch {
+    return 'medium';
+  }
+}
 
 let state = load();
 const listeners = new Set();
 
 function load() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // первый запуск или старые настройки (раньше по умолчанию было «высокое») — подбираем заново
+    if (saved.qv !== QUALITY_VERSION) Object.assign(saved, { quality: detectQuality(), qualityAuto: true, qv: QUALITY_VERSION });
+    return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
   }

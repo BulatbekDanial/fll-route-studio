@@ -1,16 +1,40 @@
 /**
- * Гараж: роботы команды. Загрузка модели (.ldr, .io, CAD), 3D-превью, состав деталей без
- * интернета и разбор от ИИ по ключу Claude API. Выбранный робот едет в тренировку и Робогейм.
+ * Гараж — выбор робота как выбор машины в гонках: робот крутится на подиуме на фоне фото
+ * с соревнований, слева имя и характеристики, внизу лента роботов (← → и Enter).
+ * Свой робот открывается в BrickLink Studio; после сохранения в Studio он обновляется здесь сам.
+ * Подробно: состав деталей без интернета и разбор от ИИ по ключу Claude API.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Bot,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  ExternalLink,
+  FolderOpen,
+  Gamepad2,
+  KeyRound,
+  ListTree,
+  Lock,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import FullscreenButton from '../FullscreenButton.jsx';
-import { ArrowLeft, Bot, Check, Cpu, FolderOpen, Gamepad2, KeyRound, Lock, Plus, Sparkles, Trash2, Wrench } from 'lucide-react';
-import { DEFAULT_ROBOT_CREDIT, DEFAULT_ROBOT_NAME } from '../../config/defaultRobot.js';
+import PhotoBackdrop from '../PhotoBackdrop.jsx';
 import LDrawLoaderComponent from '../LDrawLoaderComponent.jsx';
 import { LogoMark } from '../Logo.jsx';
 import Showroom from '../Showroom.jsx';
 import { Button, FileButton } from '../ui.jsx';
+import { DEFAULT_ROBOT_CREDIT, DEFAULT_ROBOT_NAME } from '../../config/defaultRobot.js';
+import { DEFAULT_ROBOT } from '../../config/fieldConfig.js';
 import { KIND_NAMES, analyzeRobot, askClaude, countOf } from '../../lib/robotAnalysis.js';
+import { robotStats } from '../../lib/robotStats.js';
+import { STUDIO_DOWNLOAD, canOpenStudio, openInStudio } from '../../lib/studio.js';
 import { deleteRobot, newRobot, robotFile, saveRobot } from '../../state/garageStore.js';
 
 const ACCEPT = '.ldr,.mpd,.io,.glb,.gltf,.stl,.obj,.3mf';
@@ -18,6 +42,7 @@ const KEY_STORE = 'fll-route-studio:claude-key';
 const MODEL_STORE = 'fll-route-studio:claude-model';
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const ORDER = ['hub', 'motor', 'colorSensor', 'distanceSensor', 'forceSensor', 'wheel', 'gear', 'beam', 'axle', 'pin', 'other'];
+const BUILTIN = 'builtin';
 
 const readLocal = (key, fallback) => {
   try {
@@ -34,81 +59,15 @@ const writeLocal = (key, value) => {
   }
 };
 
-const BUILTIN = 'builtin';
+// Встроенный робот: пока модель грузится, характеристики — по заданным размерам
+const BUILTIN_DIMS = { length: DEFAULT_ROBOT.length, width: DEFAULT_ROBOT.width, height: DEFAULT_ROBOT.height };
+const BUILTIN_WHEELS = { diameter: DEFAULT_ROBOT.wheelDiameter, track: DEFAULT_ROBOT.axleTrack };
 
-// Встроенный робот: база с площадкой под насадки (файл Studio, 163 детали)
-const BUILTIN_SPECS = [
-  ['Хаб', '1', 'SPIKE Prime с аккумулятором'],
-  ['Моторы', '4', 'A, B — большие, колёса; C, D — средние, выходы насадок'],
-  ['Колёса', '2', 'шины 62.4 × 20 мм'],
-  ['Опоры', '2', 'колёсики 30.4 мм сзади'],
-  ['Выходы насадок', '2', 'шестерни 12 зубьев на передней рамке'],
-  ['Деталей', '163', 'балки Technic, штифты, оси'],
-];
-
-function Preview({ children }) {
-  return (
-    <div className="h-80 overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#173440,#0a0f13_70%)]">
-      <Showroom className="h-full" spin={false}>
-        {children}
-      </Showroom>
-    </div>
-  );
-}
-
-function BuiltinPanel({ active, file, libraryPath, onActivate, onPlay }) {
-  const [status, setStatus] = useState(null);
-  const d = status?.dimensions;
-  return (
-    <main className="min-w-0 flex-1 overflow-y-auto p-5">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex-1 font-display text-3xl uppercase tracking-wide">{DEFAULT_ROBOT_NAME}</h2>
-          <Button variant={active ? 'ghost' : 'primary'} icon={Check} onClick={() => onActivate(null)}>
-            {active ? 'Выбран' : 'Выбрать'}
-          </Button>
-          <Button icon={Cpu} onClick={() => onPlay(null, 'training')}>
-            Тренировка
-          </Button>
-          <Button icon={Gamepad2} onClick={() => onPlay(null, 'robogame')}>
-            Робогейм
-          </Button>
-        </div>
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-2">
-            <Preview>{file && <LDrawLoaderComponent file={file} libraryPath={libraryPath} onStatus={setStatus} />}</Preview>
-            <p className="text-xs text-mute">
-              Встроенная модель · {d ? `${Math.round(d.length)} × ${Math.round(d.width)} × ${Math.round(d.height)} мм · ` : ''}
-              {DEFAULT_ROBOT_CREDIT}
-            </p>
-          </div>
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-mute">Состав</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {BUILTIN_SPECS.map(([name, value, hint]) => (
-                <div key={name} className="rounded-xl border border-white/5 bg-white/5 px-3 py-2">
-                  <p className="text-xs text-mute">{name}</p>
-                  <p className="font-display text-xl text-white">{value}</p>
-                  <p className="truncate text-xs text-mute" title={hint}>
-                    {hint}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <p className="text-sm leading-relaxed text-mute">
-              Робот по умолчанию: работает в тренировке и Робогейме, пока в гараже не выбран другой. Детали лежат внутри файла,
-              поэтому библиотека LDraw для него не нужна. Свой робот из Studio (.io) тоже загружается без библиотеки, если Studio
-              сохранила детали в файл.
-            </p>
-          </section>
-        </div>
-      </div>
-    </main>
-  );
-}
+let builtinAnalysis = null; // разбор встроенного робота — один раз за запуск
 
 function Analysis({ analysis }) {
   if (!analysis) return <p className="text-sm text-mute">Разбираю модель…</p>;
+  if (analysis.kind === 'error') return <p className="text-sm text-magenta">{analysis.error}</p>;
   if (analysis.kind === 'cad') {
     return <p className="text-sm text-mute">Модель из CAD — одна цельная деталь. Состав деталей неизвестен, хитбоксы строятся по форме.</p>;
   }
@@ -140,22 +99,108 @@ function Analysis({ analysis }) {
   );
 }
 
-export default function Garage({ robots, activeId, libraryPath, defaultFile, onChange, onActivate, onPlay, onMenu }) {
-  const [selectedId, setSelectedId] = useState(activeId ?? BUILTIN);
-  const selected = selectedId === BUILTIN ? null : robots.find((r) => r.id === selectedId) ?? null;
-  const file = useMemo(() => robotFile(selected), [selected]);
-  const [status, setStatus] = useState(null);
+function StatBar({ stat, index }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="font-semibold uppercase tracking-[0.18em] text-white/80">{stat.label}</span>
+        <span className="text-mute">{stat.value}</span>
+      </div>
+      <div className="mt-1 flex gap-[3px]">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span
+            key={i}
+            className={`h-2 flex-1 skew-x-[-20deg] rounded-[1px] transition-colors duration-500 ${i < Math.round(stat.bar * 10) ? 'bg-gradient-to-r from-[#3fe3cf] to-[#9be15d]' : 'bg-white/10'}`}
+            style={{ transitionDelay: `${index * 60 + i * 25}ms` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AiPanel({ robot, analysis, dimensions, onChange }) {
   const [apiKey, setApiKey] = useState(() => readLocal(KEY_STORE, ''));
   const [model, setModel] = useState(() => readLocal(MODEL_STORE, DEFAULT_MODEL));
   const [asking, setAsking] = useState(false);
-  const [aiError, setAiError] = useState(null);
+  const [error, setError] = useState(null);
+  const ask = async () => {
+    setAsking(true);
+    setError(null);
+    writeLocal(KEY_STORE, apiKey);
+    writeLocal(MODEL_STORE, model);
+    try {
+      const text = await askClaude({ apiKey, model, robot, analysis, dimensions });
+      onChange({ ...robot, ai: { text, at: Date.now(), model } });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setAsking(false);
+    }
+  };
+  return (
+    <section className="space-y-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Sparkles size={16} className="text-hubyellow" aria-hidden />
+        Разбор от ИИ (Claude)
+      </h3>
+      <label className="flex items-center gap-2 rounded-md bg-ink px-2">
+        <KeyRound size={14} className="text-mute" aria-hidden />
+        <input
+          type="password"
+          placeholder="Ключ Claude API (sk-ant-…)"
+          className="w-full bg-transparent py-1.5 text-sm text-white outline-none"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value.trim())}
+        />
+      </label>
+      <div className="flex gap-2">
+        <input aria-label="Модель" className="min-w-0 flex-1 rounded-md bg-ink px-2 py-1.5 text-sm text-white" value={model} onChange={(e) => setModel(e.target.value.trim())} />
+        <Button variant="primary" icon={Sparkles} disabled={!apiKey || asking || !analysis} onClick={ask}>
+          {asking ? 'Думаю…' : robot.ai ? 'Заново' : 'Разобрать'}
+        </Button>
+      </div>
+      <p className="text-xs text-mute">Ключ хранится только на этом компьютере. ИИ получает список деталей и габариты, а не сам файл модели.</p>
+      {error && <p className="text-sm text-magenta">{error}</p>}
+      {robot.ai?.text && <div className="whitespace-pre-wrap text-sm leading-relaxed text-white">{robot.ai.text}</div>}
+    </section>
+  );
+}
+
+export default function Garage({ robots, activeId, libraryPath, defaultFile, onChange, onActivate, onPlay, onMenu }) {
+  const roster = useMemo(() => [{ id: BUILTIN, builtin: true, name: DEFAULT_ROBOT_NAME }, ...robots], [robots]);
+  const [currentId, setCurrentId] = useState(activeId ?? BUILTIN);
+  const index = Math.max(0, roster.findIndex((r) => r.id === currentId));
+  const current = roster[index];
+  const selected = current.builtin ? null : current;
+  const file = useMemo(() => (current.builtin ? defaultFile : robotFile(selected)), [current.builtin, defaultFile, selected]);
+  const [status, setStatus] = useState(null);
+  const [details, setDetails] = useState(false);
+  const [studio, setStudio] = useState(null); // { state: 'open' | 'browser' | 'error', error }
+  const [builtin, setBuiltin] = useState(builtinAnalysis);
   const desktop = typeof window !== 'undefined' ? window.fllDesktop : null;
 
-  useEffect(() => setStatus(null), [selected?.id]);
-
-  // Без интернета: разбор состава, один раз на модель
   useEffect(() => {
-    if (!selected || selected.analysis || !file) return;
+    setStatus(null);
+    setStudio(null);
+  }, [current.id]);
+
+  // Состав без интернета: свой робот — один раз на модель, встроенный — один раз за запуск
+  useEffect(() => {
+    if (current.builtin) {
+      if (builtin || !defaultFile) return undefined;
+      let cancelled = false;
+      analyzeRobot(defaultFile, libraryPath)
+        .then((a) => {
+          builtinAnalysis = a;
+          if (!cancelled) setBuiltin(a);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (selected.analysis || !file) return undefined;
     let cancelled = false;
     analyzeRobot(file, libraryPath)
       .then((analysis) => !cancelled && onChange({ ...selected, analysis }))
@@ -163,181 +208,243 @@ export default function Garage({ robots, activeId, libraryPath, defaultFile, onC
     return () => {
       cancelled = true;
     };
-  }, [selected, file, libraryPath, onChange]);
+  }, [current.builtin, builtin, defaultFile, selected, file, libraryPath, onChange]);
 
-  const add = async (f) => {
+  const analysis = current.builtin ? builtin : selected.analysis;
+  const dimensions = status?.dimensions ?? (current.builtin ? BUILTIN_DIMS : null);
+  const wheels = status?.wheels ?? (current.builtin ? BUILTIN_WHEELS : null);
+  const stats = robotStats({ dimensions, wheels, motors: analysis?.groups ? countOf(analysis, 'motor') : null, massG: analysis?.massG });
+  const isActive = current.builtin ? !activeId : current.id === activeId;
+  const select = useCallback(() => onActivate(current.builtin ? null : current.id), [current, onActivate]);
+  const go = (target) => onPlay(current.builtin ? null : current.id, target);
+  const step = useCallback((d) => setCurrentId(roster[(index + d + roster.length) % roster.length].id), [roster, index]);
+
+  // ← → листают, Enter выбирает (кроме набора текста)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'Enter') select();
+      else if (e.key === 'Escape') onMenu();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [step, select, onMenu]);
+
+  const add = async (f, name) => {
     const r = newRobot(f);
+    if (name) r.name = name;
     await saveRobot(r);
     onChange(r, true);
-    setSelectedId(r.id);
+    setCurrentId(r.id);
+    return r;
   };
 
-  const ask = async () => {
-    setAsking(true);
-    setAiError(null);
-    writeLocal(KEY_STORE, apiKey);
-    writeLocal(MODEL_STORE, model);
-    try {
-      const text = await askClaude({ apiKey, model, robot: selected, analysis: selected.analysis, dimensions: status?.dimensions });
-      onChange({ ...selected, ai: { text, at: Date.now(), model } });
-    } catch (e) {
-      setAiError(e.message);
-    } finally {
-      setAsking(false);
-    }
+  const studioOpen = async () => {
+    // встроенный робот лежит внутри программы — в Studio открываем его копию в гараже
+    const robot = current.builtin ? await add(new File([defaultFile], 'navy-sharks.io'), `${DEFAULT_ROBOT_NAME} — моя версия`) : selected;
+    const res = await openInStudio(robot);
+    setStudio(res.ok ? { state: 'open' } : res.browser ? { state: 'browser' } : { state: 'error', error: res.error });
   };
+
+  const replaceFile = (f) => onChange({ ...selected, file: f, fileName: f.name, analysis: null, ai: null, updatedAt: Date.now() });
 
   return (
-    <div className="game-bg flex h-full flex-col text-white">
-      <header className="flex items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-3 backdrop-blur">
+    <div className="relative h-full overflow-hidden bg-[#040706] text-white">
+      <PhotoBackdrop photo="table" dim={0.36} blur={5} />
+      {/* подиум с роботом на весь экран */}
+      <div className="absolute inset-0">
+        <Showroom key={current.id} floor={false} spin camera={[560, 230, 560]} target={[-60, 10, 60]} className="h-full w-full">
+          {file && <LDrawLoaderComponent file={file} libraryPath={libraryPath} onStatus={setStatus} />}
+        </Showroom>
+      </div>
+
+      <header className="relative z-10 flex items-center gap-3 bg-gradient-to-b from-black/70 to-transparent px-5 py-4">
         <Button icon={ArrowLeft} onClick={onMenu}>
           Меню
         </Button>
         <LogoMark size={30} />
-        <Wrench size={20} className="text-azure" aria-hidden />
-        <h1 className="font-display text-xl uppercase tracking-wide">Гараж</h1>
-        <span className="hidden text-sm text-mute sm:inline">роботы команды и их разбор</span>
+        <h1 className="font-display text-xl uppercase tracking-[0.2em]">Гараж</h1>
+        <span className="hidden text-sm text-white/60 md:inline">выберите робота · ← → и Enter</span>
         <div className="ml-auto flex items-center gap-2">
-          <FullscreenButton className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-mute hover:border-azure hover:text-white" />
+          <FullscreenButton className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-black/30 text-mute hover:border-azure hover:text-white" />
           {desktop && (
             <Button icon={FolderOpen} onClick={() => desktop.chooseLDraw()} title="Папка с LDConfig.ldr, parts/ и p/">
               Библиотека LDraw
             </Button>
           )}
-          <FileButton accept={ACCEPT} icon={Plus} variant="primary" onFile={add}>
+          <FileButton accept={ACCEPT} icon={Plus} variant="primary" onFile={(f) => add(f)}>
             Добавить робота
           </FileButton>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-white/10 bg-black/25 p-2">
-          <button
-            type="button"
-            onClick={() => setSelectedId(BUILTIN)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${selectedId === BUILTIN ? 'bg-azure/20 ring-1 ring-azure/50' : 'hover:bg-white/5'}`}
-          >
-            <Bot size={22} className={!activeId ? 'text-hubgreen' : 'text-mute'} aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{DEFAULT_ROBOT_NAME}</span>
-              <span className="flex items-center gap-1 truncate text-xs text-mute">
-                <Lock size={10} aria-hidden /> встроенный · база под насадки
-              </span>
-            </span>
-            {!activeId && <Check size={16} className="text-hubgreen" aria-label="Выбран" />}
-          </button>
-          <p className="px-3 pb-1 pt-3 text-[11px] uppercase tracking-widest text-mute">Ваши роботы</p>
-          {robots.length === 0 && (
-            <p className="p-3 text-sm text-mute">
-              Пока пусто. Добавьте модель робота: .ldr из Studio (File → Export As → LDraw), .io или CAD (.stl, .glb).
-            </p>
-          )}
-          {robots.map((r) => (
+      {/* слева: имя, характеристики, действия */}
+      <section className="pointer-events-none absolute bottom-40 left-6 top-24 z-10 flex w-[min(380px,40vw)] flex-col justify-center">
+        <div className="pointer-events-auto space-y-4">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-[#3fe3cf]">
+            {current.builtin ? (
+              <>
+                <Lock size={12} aria-hidden /> наш робот · база под насадки
+              </>
+            ) : (
+              'ваш робот'
+            )}
+          </p>
+          <h2 className="font-display text-5xl uppercase leading-none tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">{current.name}</h2>
+          <p className="text-sm text-white/65">
+            {dimensions ? `${Math.round(dimensions.length)} × ${Math.round(dimensions.width)} × ${Math.round(dimensions.height)} мм` : 'Габариты считаются…'}
+            {analysis?.total ? ` · ${analysis.total} деталей` : ''}
+            {current.builtin && ` · ${DEFAULT_ROBOT_CREDIT}`}
+            {dimensions?.height > 305 && <span className="text-magenta"> · выше 305 мм — не пройдёт инспекцию</span>}
+          </p>
+          <div className="space-y-2.5 rounded-2xl border border-white/10 bg-black/45 p-4">
+            {stats.map((s, i) => (
+              <StatBar key={`${current.id}-${s.id}`} stat={s} index={i} />
+            ))}
+            <p className="pt-1 text-[11px] text-white/40">Оценка по размерам и составу модели</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <button
-              key={r.id}
               type="button"
-              onClick={() => setSelectedId(r.id)}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${r.id === selected?.id ? 'bg-azure/20 ring-1 ring-azure/50' : 'hover:bg-white/5'}`}
+              onClick={select}
+              className={`flex items-center gap-2 rounded-xl px-6 py-3 font-display text-lg uppercase tracking-wider transition ${isActive ? 'border border-[#9be15d]/60 bg-[#9be15d]/15 text-[#c9f29b]' : 'game-cta'}`}
             >
-              <Bot size={22} className={r.id === activeId ? 'text-hubgreen' : 'text-mute'} aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{r.name}</span>
-                <span className="block truncate text-xs text-mute">
-                  {r.analysis?.total ? `${r.analysis.total} дет. · моторов ${countOf(r.analysis, 'motor')}` : r.fileName}
-                </span>
-              </span>
-              {r.id === activeId && <Check size={16} className="text-hubgreen" aria-label="Выбран" />}
+              <Check size={20} aria-hidden /> {isActive ? 'Выбран' : 'Выбрать'}
             </button>
-          ))}
-        </aside>
+            <Button icon={Cpu} onClick={() => go('training')} className="bg-black/40">
+              Тренировка
+            </Button>
+            <Button icon={Gamepad2} onClick={() => go('robogame')} className="bg-black/40">
+              Робогейм
+            </Button>
+          </div>
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-black/45 p-3">
+            <div className="flex flex-wrap gap-2">
+              <Button icon={ExternalLink} variant="primary" onClick={studioOpen} disabled={current.builtin && !defaultFile}>
+                {current.builtin ? 'Копию — в Studio' : canOpenStudio() ? 'Открыть в Studio' : 'Скачать для Studio'}
+              </Button>
+              {!current.builtin && (
+                <FileButton accept={ACCEPT} icon={RefreshCw} onFile={replaceFile}>
+                  Обновить файл
+                </FileButton>
+              )}
+              <Button icon={ListTree} onClick={() => setDetails(true)}>
+                Состав
+              </Button>
+            </div>
+            <p className="text-xs leading-relaxed text-white/60">
+              {studio?.state === 'open' && 'Studio открыт. Меняйте робота и сохраняйте (Ctrl+S) — здесь он обновится сам.'}
+              {studio?.state === 'browser' && 'Файл скачан. Откройте его в Studio, сохраните и загрузите обратно кнопкой «Обновить файл».'}
+              {studio?.state === 'error' && (
+                <>
+                  Studio не открылся ({studio.error}).{' '}
+                  <a className="text-[#3fe3cf] underline" href={STUDIO_DOWNLOAD} target="_blank" rel="noreferrer">
+                    Скачать BrickLink Studio
+                  </a>
+                </>
+              )}
+              {!studio &&
+                (canOpenStudio()
+                  ? 'Связь с BrickLink Studio: правки после сохранения сразу появляются в игре.'
+                  : 'В программе для Windows робот открывается в Studio и обновляется после сохранения.')}
+            </p>
+          </div>
+        </div>
+      </section>
 
-        {selected ? (
-          <main className="min-w-0 flex-1 overflow-y-auto p-5">
-            <div className="mx-auto max-w-4xl space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
+      {status?.state === 'loading' && (
+        <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-sm text-white/80">{status.message}</p>
+      )}
+      {status?.state === 'error' && (
+        <p className="absolute left-1/2 top-1/2 z-10 max-w-md -translate-x-1/2 rounded-xl bg-black/70 px-4 py-3 text-sm text-magenta">{status.message}</p>
+      )}
+
+      {/* лента роботов */}
+      <nav className="absolute inset-x-0 bottom-5 z-10 flex items-center justify-center gap-3 px-6" aria-label="Роботы">
+        <button type="button" aria-label="Предыдущий" onClick={() => step(-1)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/15 bg-black/50 hover:border-[#3fe3cf]">
+          <ChevronLeft size={24} aria-hidden />
+        </button>
+        <div className="flex max-w-[70vw] gap-2 overflow-x-auto py-2">
+          {roster.map((r) => {
+            const on = r.id === current.id;
+            const chosen = r.builtin ? !activeId : r.id === activeId;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setCurrentId(r.id)}
+                className={`relative flex w-44 shrink-0 flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition ${
+                  on ? 'scale-105 border-[#3fe3cf] bg-[#3fe3cf]/15 shadow-[0_0_24px_rgba(63,227,207,0.25)]' : 'border-white/10 bg-black/50 hover:border-white/30'
+                }`}
+              >
+                <Bot size={18} className={chosen ? 'text-[#9be15d]' : 'text-white/50'} aria-hidden />
+                <span className="w-full truncate text-sm font-semibold">{r.name}</span>
+                <span className="w-full truncate text-[11px] text-white/50">
+                  {r.builtin ? 'наш · встроенный' : r.analysis?.total ? `${r.analysis.total} дет. · ${countOf(r.analysis, 'motor')} мот.` : r.fileName}
+                </span>
+                {chosen && <Check size={14} className="absolute right-2 top-2 text-[#9be15d]" aria-label="Выбран" />}
+              </button>
+            );
+          })}
+          <FileButton accept={ACCEPT} onFile={(f) => add(f)} className="w-36 shrink-0 flex-col justify-center rounded-xl border border-dashed border-white/20 bg-black/40 py-3 text-white/60 hover:border-[#3fe3cf]">
+            <Plus size={18} aria-hidden /> Новый робот
+          </FileButton>
+        </div>
+        <button type="button" aria-label="Следующий" onClick={() => step(1)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-white/15 bg-black/50 hover:border-[#3fe3cf]">
+          <ChevronRight size={24} aria-hidden />
+        </button>
+      </nav>
+
+      {/* справа: состав, имя, удаление, ИИ */}
+      {details && (
+        <aside className="absolute bottom-0 right-0 top-0 z-20 flex w-[min(440px,92vw)] flex-col border-l border-white/10 bg-[#070b0a]/95 shadow-2xl">
+          <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+            <ListTree size={18} className="text-[#3fe3cf]" aria-hidden />
+            <h3 className="flex-1 font-display uppercase tracking-wider">Состав робота</h3>
+            <Button variant="icon" icon={X} aria-label="Закрыть" onClick={() => setDetails(false)} />
+          </div>
+          <div className="flex-1 space-y-5 overflow-y-auto p-4">
+            {!current.builtin && (
+              <label className="block space-y-1 text-xs text-mute">
+                Имя робота
                 <input
-                  aria-label="Имя робота"
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-display text-2xl uppercase tracking-wide text-white"
+                  className="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-display text-lg uppercase tracking-wide text-white"
                   value={selected.name}
                   onChange={(e) => onChange({ ...selected, name: e.target.value })}
                 />
-                <Button variant={selected.id === activeId ? 'ghost' : 'primary'} icon={Check} onClick={() => onActivate(selected.id)}>
-                  {selected.id === activeId ? 'Выбран' : 'Выбрать'}
-                </Button>
-                <Button icon={Cpu} onClick={() => onPlay(selected.id, 'training')}>
-                  Тренировка
-                </Button>
-                <Button icon={Gamepad2} onClick={() => onPlay(selected.id, 'robogame')}>
-                  Робогейм
-                </Button>
+              </label>
+            )}
+            <Analysis analysis={analysis} />
+            {current.builtin ? (
+              <p className="text-sm leading-relaxed text-mute">
+                Робот по умолчанию: работает в тренировке и Робогейме, пока не выбран другой. Детали лежат внутри файла Studio, поэтому
+                библиотека LDraw не нужна. Чтобы переделать его, нажмите «Копию — в Studio»: в гараже появится ваша версия.
+              </p>
+            ) : (
+              <>
+                <AiPanel robot={selected} analysis={analysis} dimensions={dimensions} onChange={onChange} />
                 <Button
                   icon={Trash2}
+                  className="text-magenta"
                   onClick={async () => {
                     await deleteRobot(selected.id);
+                    window.fllDesktop?.stopStudio?.(selected.id);
                     onChange(selected, false, true);
-                    setSelectedId(BUILTIN);
+                    setCurrentId(BUILTIN);
+                    setDetails(false);
                   }}
-                  aria-label="Удалить робота"
-                />
-              </div>
-
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div className="space-y-2">
-                  <Preview>
-                    <LDrawLoaderComponent file={file} libraryPath={libraryPath} onStatus={setStatus} />
-                  </Preview>
-                  <p className="text-xs text-mute">
-                    {selected.fileName}
-                    {status?.dimensions && ` · ${status.dimensions.length} × ${status.dimensions.width} × ${status.dimensions.height} мм`}
-                    {status?.dimensions?.height > 305 && <span className="text-magenta"> · выше 305 мм — не пройдёт инспекцию</span>}
-                    {status?.state === 'error' && <span className="text-magenta"> · {status.message}</span>}
-                  </p>
-                </div>
-                <section className="space-y-2">
-                  <h2 className="text-sm font-semibold uppercase tracking-wide text-mute">Состав</h2>
-                  {selected.analysis?.kind === 'error' ? <p className="text-sm text-magenta">{selected.analysis.error}</p> : <Analysis analysis={selected.analysis} />}
-                </section>
-              </div>
-
-              <section className="game-panel space-y-3 rounded-2xl p-4">
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  <Sparkles size={16} className="text-hubyellow" aria-hidden />
-                  Разбор от ИИ (Claude)
-                </h2>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex min-w-[260px] flex-1 items-center gap-2 rounded-md bg-ink px-2">
-                    <KeyRound size={14} className="text-mute" aria-hidden />
-                    <input
-                      type="password"
-                      placeholder="Ключ Claude API (sk-ant-…)"
-                      className="w-full bg-transparent py-1.5 text-sm text-white outline-none"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value.trim())}
-                    />
-                  </label>
-                  <input
-                    aria-label="Модель"
-                    className="w-44 rounded-md bg-ink px-2 py-1.5 text-sm text-white"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value.trim())}
-                  />
-                  <Button variant="primary" icon={Sparkles} disabled={!apiKey || asking || !selected.analysis} onClick={ask}>
-                    {asking ? 'Думаю…' : selected.ai ? 'Разобрать заново' : 'Разобрать робота'}
-                  </Button>
-                </div>
-                <p className="text-xs text-mute">
-                  Ключ хранится только на этом компьютере. ИИ получает список деталей и габариты, а не сам файл модели. Без ключа
-                  работает разбор выше.
-                </p>
-                {aiError && <p className="text-sm text-magenta">{aiError}</p>}
-                {selected.ai?.text && <div className="whitespace-pre-wrap text-sm leading-relaxed text-white">{selected.ai.text}</div>}
-              </section>
-            </div>
-          </main>
-        ) : (
-          <BuiltinPanel active={!activeId} file={defaultFile} libraryPath={libraryPath} onActivate={onActivate} onPlay={onPlay} />
-        )}
-      </div>
+                >
+                  Удалить робота
+                </Button>
+              </>
+            )}
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

@@ -122,7 +122,7 @@ class _Battery:
 
 class _System:
     def name(self):
-        return "Foxline Robot Studio"
+        return "FIRST ROUTE"
 
     def set_stop_button(self, button):
         pass

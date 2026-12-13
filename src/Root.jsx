@@ -10,6 +10,8 @@ import MainMenu from './components/screens/MainMenu.jsx';
 import { LDRAW_LIBRARY_PATH } from './config/fieldConfig.js';
 import { DEFAULT_ROBOT_NAME, loadDefaultRobotFile } from './config/defaultRobot.js';
 import { toggleFullscreen } from './lib/fullscreen.js';
+import { useSettings } from './state/settingsStore.js';
+import { onStudioChanged } from './lib/studio.js';
 import { getActiveId, listRobots, robotFile, saveRobot, setActiveId } from './state/garageStore.js';
 
 const TEAM_KEY = 'fll-route-studio:team';
@@ -42,6 +44,12 @@ export default function Root() {
       .catch(() => setDefaultFile(null));
   }, []);
 
+  // размытие под панелями — только на высоком и ультра
+  const { quality } = useSettings();
+  useEffect(() => {
+    document.documentElement.classList.toggle('no-blur', quality === 'low' || quality === 'medium');
+  }, [quality]);
+
   // F11 в браузере — свой полноэкранный режим (в программе для компьютера его ловит окно)
   useEffect(() => {
     if (window.fllDesktop) return undefined;
@@ -53,6 +61,22 @@ export default function Root() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // BrickLink Studio сохранил робота — новая версия файла сразу в гараже и в игре
+  useEffect(
+    () =>
+      onStudioChanged(({ id, bytes }) => {
+        setRobots((list) =>
+          list.map((r) => {
+            if (r.id !== id) return r;
+            const next = { ...r, file: new Blob([bytes]), analysis: null, ai: null, updatedAt: Date.now() };
+            saveRobot(next).catch(() => {});
+            return next;
+          }),
+        );
+      }),
+    [],
+  );
 
   useEffect(() => {
     listRobots()

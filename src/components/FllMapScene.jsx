@@ -17,12 +17,12 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, OrbitControls, PerformanceMonitor } from '@react-three/drei';
+import { Html, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { BOUNDS, LAUNCH_AREAS, MAT, TABLE } from '../config/fieldConfig.js';
 import { motorAnglesAt, poseAt } from '../lib/pathPlanner.js';
 import PhysicsRig from './PhysicsRig.jsx';
-import { PostFX, SceneEnvironment, SceneUpgrade, Shadows, rank } from './Graphics.jsx';
+import { FpsGuard, ShadowThrottle, PostFX, SceneEnvironment, SceneUpgrade, Shadows, dprFor, rank, shadowSizeFor } from './Graphics.jsx';
 import { useSettings } from '../state/settingsStore.js';
 import Arena from './Arena.jsx';
 import { woodMaterial } from '../lib/pbrTextures.js';
@@ -52,20 +52,21 @@ export default function FllMapScene({ children, extras, onSelectWaypoint, arena 
   const { quality } = useSettings();
   const level = rank(quality);
   const fx = level > 0;
-  const [dpr, setDpr] = useState(1.5);
-  const shadowSize = level >= 3 ? 4096 : 2048;
+  const shadowSize = shadowSizeFor(quality);
   return (
     <Canvas
       key={quality}
-      dpr={fx ? dpr : [1, 2]}
+      dpr={dprFor(quality)}
       shadows={fx}
-      gl={{ antialias: !fx, powerPreference: 'high-performance' }}
+      gl={{ antialias: !fx, powerPreference: 'high-performance', stencil: false }}
       camera={{ position: [W / 2, 1500, 1250], fov: 45, near: 5, far: 40000 }}
       onPointerMissed={() => onSelectWaypoint?.(null)}
     >
-      {/* частота кадров проседает — снижаем разрешение рендера, растёт — возвращаем */}
-      {fx && <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(Math.min(2, window.devicePixelRatio || 1.5))} flipflops={3} onFallback={() => setDpr(1)} />}
-      <color attach="background" args={[arena ? '#d9dde1' : '#1d2023']} />
+      {/* мало кадров — качество понижается само (если включён автоподбор) */}
+      <FpsGuard quality={quality} />
+      <ShadowThrottle quality={quality} />
+      {/* в тренировке фон прозрачный — за столом видно фото с соревнований */}
+      {arena && <color attach="background" args={['#d9dde1']} />}
       {arena && <Arena tvRef={tvRef} mapImageUrl={props.mapImageUrl} quality={quality} />}
       {fx && <SceneEnvironment hdri={arena ? 'hall' : 'lobby'} intensity={arena ? 0.42 : 0.55} rotation={[0, Math.PI / 3, 0]} />}
       <SceneUpgrade quality={quality} />

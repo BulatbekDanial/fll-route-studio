@@ -18,6 +18,7 @@ import { useSettings } from '../state/settingsStore.js';
 import { BOUNDS, MAT, TABLE } from '../config/fieldConfig.js';
 import { LOGO_URL } from './Logo.jsx';
 import { BRAND, withBrand } from '../config/brand.js';
+import StaticBatch from './StaticBatch.jsx';
 import { rank } from './Graphics.jsx';
 import { drawTv } from './arena/tv.js';
 import { canvasTexture, flagTexture } from './arena/textures.js';
@@ -123,7 +124,7 @@ function usePbr(set, repeat, props) {
 function Floor({ quality }) {
   const size = 60000;
   const tiles = useMemo(() => withRepeat(marble(), size / 2400, size / 2400), []);
-  const reflect = rank(quality) >= 2;
+  const reflect = rank(quality) >= 3; // отражение — это второй рендер всей сцены
   return (
     <mesh rotation-x={-Math.PI / 2} position={[CX, FLOOR_Y, 0]} receiveShadow>
       <planeGeometry args={[size, size]} />
@@ -609,7 +610,7 @@ const beamFade = (() => {
   };
 })();
 
-function Spotlight({ position, target, color = '#fff4e6', intensity = 1.1, angle = 0.32, beams }) {
+function Spotlight({ position, target, color = '#fff4e6', intensity = 1.1, angle = 0.32, beams, real = true }) {
   const group = useRef(null);
   const tgt = useMemo(() => {
     const o = new THREE.Object3D();
@@ -645,7 +646,9 @@ function Spotlight({ position, target, color = '#fff4e6', intensity = 1.1, angle
           </mesh>
         )}
       </group>
-      <spotLight position={position} target={tgt} color={color} intensity={intensity} angle={angle} penumbra={0.55} decay={0} distance={0} />
+      {/* каждый настоящий источник — расчёт в каждом пикселе каждого материала;
+          на низком и среднем качестве часть прожекторов только светится */}
+      {real && <spotLight position={position} target={tgt} color={color} intensity={intensity} angle={angle} penumbra={0.55} decay={0} distance={0} />}
     </>
   );
 }
@@ -656,7 +659,10 @@ function LightRig({ quality }) {
   const x1 = CX + TABLE_W / 2 + 1400;
   const z0 = BACK_Z - 1200;
   const z1 = FRONT_Z + 1800;
-  const beams = rank(quality) >= 2;
+  const level = rank(quality);
+  const beams = level >= 2;
+  const realSpots = [1, 2, 3, 7][level];
+  const boost = [1.6, 1.3, 1.15, 1][level]; // меньше прожекторов — оставшиеся ярче
   const spots = [
     { pos: [x0 + 600, y - 200, z1], at: [CX - 300, 0, -H * 0.5] },
     { pos: [x1 - 600, y - 200, z1], at: [CX + 300, 0, -H * 0.5] },
@@ -685,7 +691,7 @@ function LightRig({ quality }) {
         </mesh>
       ))}
       {spots.map((s, i) => (
-        <Spotlight key={i} position={s.pos} target={s.at} color={s.color} intensity={s.intensity} angle={s.angle} beams={beams} />
+        <Spotlight key={i} position={s.pos} target={s.at} color={s.color} intensity={(s.intensity ?? 1.1) * boost} angle={s.angle} beams={beams} real={i < realSpots} />
       ))}
       {beams && <Sparkles count={120} scale={[TABLE_W + 2000, 5000, -BACK_Z + 2000]} position={[CX, FLOOR_Y + 3000, MID_Z]} size={3} speed={0.12} opacity={0.35} color="#fff6e0" noise={1} />}
     </group>
@@ -826,6 +832,56 @@ function Stands({ team, teamLogo }) {
       <Bleacher position={[CX, 0, FRONT_Z + 6200]} rotationY={Math.PI} width={14000} rows={9} aisles={4} banner={banner} />
       <Bleacher position={[CX - side, 0, MID_Z - 600]} rotationY={Math.PI / 2} width={9000} rows={8} aisles={2} banner={banner} />
       <Bleacher position={[CX + side, 0, MID_Z - 600]} rotationY={-Math.PI / 2} width={9000} rows={8} aisles={2} banner={banner} />
+    </group>
+  );
+}
+
+/* ------------------- Базовые ценности на стенах зала ------------------- */
+
+const CORE_VALUES = ['DISCOVERY', 'INNOVATION', 'IMPACT', 'INCLUSION', 'TEAMWORK', 'FUN'];
+const CV_COLORS = ['#3fe3cf', '#f0e973', '#9be15d', '#d59cd6', '#5ea8ff', '#ff9a5c'];
+
+function CoreValuesBanner() {
+  const tex = useTexture(
+    () =>
+      canvasTexture(4096, 300, (g, w, h) => {
+        g.fillStyle = EVENT.blue;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, h - 18, w, 18);
+        g.textBaseline = 'middle';
+        g.font = 'italic 900 64px Roboto, sans-serif';
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'left';
+        g.fillText('CORE VALUES', 60, h / 2);
+        const x0 = 620;
+        const step = (w - x0 - 40) / CORE_VALUES.length;
+        CORE_VALUES.forEach((v, i) => {
+          const x = x0 + i * step;
+          g.fillStyle = CV_COLORS[i];
+          g.beginPath();
+          g.arc(x + 34, h / 2, 26, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.font = '800 70px Roboto, sans-serif';
+          g.fillText(v, x + 80, h / 2 + 4, step - 100);
+        });
+      }),
+    [],
+  );
+  const w = 14000;
+  const h = w * (300 / 4096);
+  const y = FLOOR_Y + 3000;
+  return (
+    <group>
+      <mesh position={[CX - HALL_X + 40, y, MID_Z + 1500]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial map={tex} roughness={0.85} />
+      </mesh>
+      <mesh position={[CX + HALL_X - 40, y, MID_Z + 1500]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial map={tex} roughness={0.85} />
+      </mesh>
     </group>
   );
 }
@@ -1055,18 +1111,22 @@ export default function Arena({ tvRef, mapImageUrl, quality = 'high' }) {
     <group>
       <fogExp2 attach="fog" args={['#aeb5bd', 0.000022]} />
       <Floor quality={quality} />
-      <Hall />
-      <Tables mapImageUrl={mapImageUrl} tv={tv} />
-      <TableSigns key={`n${fonts}`} />
-      <Backdrop key={`d${fonts}`} banners={banners} />
+      {/* неподвижное — склеивается в несколько мешей (StaticBatch) */}
+      <StaticBatch version={`${fonts}|${quality}`}>
+        <Hall />
+        <Tables mapImageUrl={mapImageUrl} tv={tv} />
+        <TableSigns key={`n${fonts}`} />
+        <Backdrop key={`d${fonts}`} banners={banners} />
+        <LightRig quality={quality} />
+        <Stands key={`s${fonts}`} team={team} teamLogo={banners.team} />
+        <Stanchions />
+        <TeamStands />
+        <CoreValuesBanner key={`cv${fonts}`} />
+        <RefereeDesk key={`r${fonts}`} />
+        <Screen tv={tv} />
+      </StaticBatch>
       <Banners key={`b${fonts}`} banners={banners} />
       <Flags />
-      <LightRig quality={quality} />
-      <Stands key={`s${fonts}`} team={team} teamLogo={banners.team} />
-      <Stanchions />
-      <TeamStands />
-      <RefereeDesk key={`r${fonts}`} />
-      <Screen tv={tv} />
     </group>
   );
 }

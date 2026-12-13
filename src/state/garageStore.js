@@ -45,7 +45,8 @@ export function newRobot(file) {
 }
 
 /** Blob из базы → File с прежним именем: так его понимает загрузчик модели. */
-export const robotFile = (r) => (r?.file ? new File([r.file], r.fileName, { type: r.file.type }) : null);
+// lastModified — время сохранения записи: по нему кэш разобранных моделей узнаёт ту же версию
+export const robotFile = (r) => (r?.file ? new File([r.file], r.fileName, { type: r.file.type, lastModified: r.updatedAt ?? 0 }) : null);
 
 export function getActiveId() {
   try {
