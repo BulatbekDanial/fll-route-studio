@@ -4,6 +4,7 @@
  * итоги матча с разбором очков по миссиям, камеры. Звуки — из lib/sfx.
  */
 import { useEffect, useRef, useState } from 'react';
+import FullscreenButton from './FullscreenButton.jsx';
 import { ArrowLeft, Bot, Code2, Crosshair, Eye, LayoutGrid, Play, RotateCcw, Route, Square, Trophy, Video } from 'lucide-react';
 import { LogoMark } from './Logo.jsx';
 import { sfx } from '../lib/sfx.js';
@@ -183,10 +184,11 @@ export default function RobogameHud({
       {countdown ? <Countdown value={countdown} /> : go && <Countdown value={t('hud.go')} />}
 
       {/* меню и камеры */}
-      <div className="absolute left-3 top-3">
+      <div className="absolute left-3 top-3 flex gap-2">
         <button type="button" className="game-panel flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:border-azure" onClick={onMenu}>
           <ArrowLeft size={18} aria-hidden /> {t('hud.menu')}
         </button>
+        <FullscreenButton className="game-panel grid place-items-center rounded-xl px-2.5 py-2 hover:border-azure" />
       </div>
       <div className="game-panel absolute right-3 top-16 flex flex-col gap-1 rounded-xl p-1.5 md:top-3">
         {CAMERAS.map(({ id, label, icon: Icon }) => (

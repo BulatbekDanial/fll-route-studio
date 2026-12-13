@@ -77,10 +77,15 @@ function sanitizeAttachments(list) {
     );
 }
 
+// Габариты прежнего робота по умолчанию (Альфа, до v0.10): такие сохранения переводим на новый
+const OLD_DEFAULT = { axleTrack: 96, length: 136, width: 120, height: 108, modelYaw: 0, pivotOffset: 0 };
+
 export function sanitizeRobot(data) {
   const robot = { ...DEFAULT_ROBOT, attachments: [] };
   if (!data || typeof data !== 'object') return robot;
+  const oldDefault = Object.entries(OLD_DEFAULT).every(([k, v]) => Number(data[k]) === v);
   Object.keys(DEFAULT_ROBOT).forEach((key) => {
+    if (oldDefault && key in OLD_DEFAULT) return;
     const value = data[key];
     if (typeof DEFAULT_ROBOT[key] === 'number' && value !== null && value !== '' && Number.isFinite(Number(value))) robot[key] = Number(value);
     if (typeof DEFAULT_ROBOT[key] === 'string' && PORTS.includes(value)) robot[key] = value;

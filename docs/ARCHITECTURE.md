@@ -70,7 +70,9 @@ src/
   physics/python/                  эмуляция pybricks и SPIKE 3 на Python
   components/PhysicsBar.jsx        время, перемотка, консоль под столом
   Root.jsx                         экраны: меню, гараж, Робогейм, тренировка
-  components/AlphaRobot.jsx        робот «Альфа» с насадкой (порты C, D) — по умолчанию
+  components/AlphaRobot.jsx        простая модель-заглушка, пока грузится робот (или нет файла .io)
+  config/defaultRobot.js           робот по умолчанию: public/robots/navy-sharks.io (Navy Sharks)
+  config/brand.js                  картинки турнира и команды из public/brand/
   components/Logo.jsx, public/logo.svg   логотип
   components/Showroom.jsx          подиум с роботом (меню, гараж)
   components/arena/                текстуры арены, оформление зала (eventArt.js), табло

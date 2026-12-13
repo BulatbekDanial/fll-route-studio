@@ -288,7 +288,7 @@ export function generatePybricks(runs, robot, { master = false, title = 'Мар�
   const render = pybricksRender(robot);
   const out = [
     `# ${title}`,
-    '# Сгенерировано FLL Route Studio для Pybricks (code.pybricks.com)',
+    '# Сгенерировано Foxline Robot Studio для Pybricks (code.pybricks.com)',
     ...(master ? [`# Мастер-программа: ${runs.length} ${plural(runs.length, 'заезд', 'заезда', 'заездов')}, выбор кнопками хаба.`] : startComment(runs[0].waypoints, runs[0].plan)),
     '',
     ...pybricksHeader(robot, f, { master }),
@@ -565,7 +565,7 @@ export function generateSpikePrime(runs, robot, { master = false, title = 'Ма�
   const render = spikeRender(robot);
   const out = [
     `# ${title}`,
-    '# Сгенерировано FLL Route Studio для приложения LEGO SPIKE (Python, SPIKE 3)',
+    '# Сгенерировано Foxline Robot Studio для приложения LEGO SPIKE (Python, SPIKE 3)',
     ...(master ? [`# Мастер-программа: ${runs.length} ${plural(runs.length, 'заезд', 'заезда', 'заездов')}, выбор кнопками хаба.`] : startComment(runs[0].waypoints, runs[0].plan)),
     '',
     ...spikeHeader(robot, f, { master }),
@@ -609,7 +609,7 @@ export const CALIBRATION_TESTS = [
 export function generateCalibration(target, robot, kind) {
   const f = { arc: false, wall: false, line: false, ports: [] };
   const what = kind === 'turn' ? `поворот на ${CALIBRATION.turn}° по энкодерам` : `прямая ${CALIBRATION.distance} мм по энкодерам`;
-  const head = [`# Калибровка: ${what}`, '# Сгенерировано FLL Route Studio. Поставьте робота на ровное место с запасом.', ''];
+  const head = [`# Калибровка: ${what}`, '# Сгенерировано Foxline Robot Studio. Поставьте робота на ровное место с запасом.', ''];
 
   if (target === 'spike') {
     const body =

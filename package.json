@@ -1,14 +1,14 @@
 {
   "name": "fll-route-studio",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "desktop": "vite build && electron .",
-    "dist:win": "vite build && electron-builder --win nsis --x64 -c.win.signAndEditExecutable=true",
+    "dist:win": "vite build && electron-builder --win nsis --x64",
     "dist:win-folder": "vite build && electron-builder --win dir --x64"
   },
   "devDependencies": {
@@ -36,14 +36,15 @@
     "suspend-react": "^0.1.3",
     "tailwindcss": "^4.0.0",
     "three": "^0.170.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "resedit": "^1.7.2"
   },
   "main": "electron/main.cjs",
   "description": "Тренажёр FIRST LEGO League BIOGLOW: планировщик, физика, Робогейм, гараж",
   "author": "EightTeens",
   "build": {
     "appId": "kz.eightteens.fllroutestudio",
-    "productName": "FLL Route Studio",
+    "productName": "Foxline Robot Studio",
     "directories": {
       "output": "release"
     },
@@ -66,14 +67,17 @@
       "target": [
         "nsis"
       ],
-      "icon": "electron/icon.png",
+      "icon": "electron/icon.ico",
       "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "FLL Route Studio",
-      "artifactName": "FLL-Route-Studio-Setup-${version}.${ext}"
-    }
+      "shortcutName": "Foxline Robot Studio",
+      "artifactName": "Foxline-Robot-Studio-Setup-${version}.${ext}",
+      "installerIcon": "electron/icon.ico",
+      "uninstallerIcon": "electron/icon.ico"
+    },
+    "afterPack": "electron/afterPack.cjs"
   }
 }

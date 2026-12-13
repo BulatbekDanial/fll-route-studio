@@ -35,7 +35,7 @@ export function parseMpd(text) {
       const key = normName(m[1]);
       current = files.get(key) ?? null;
       if (!current) {
-        current = { name: m[1].trim(), lines: [] };
+        current = { name: m[1].trim(), lines: [], part: false };
         files.set(key, current);
         order.push(key);
       } else {
@@ -47,7 +47,11 @@ export function parseMpd(text) {
       current = null;
       continue;
     }
-    if (current) current.lines.push(line);
+    if (current) {
+      // деталь библиотеки, встроенная в файл (model2.ldr из Studio), — не подмодель
+      if (/^\s*0\s+!LDRAW_ORG\s+(Part|Primitive|Subpart|Shortcut)/i.test(line)) current.part = true;
+      current.lines.push(line);
+    }
   }
   return { files, order, main: order[0] };
 }
@@ -95,7 +99,7 @@ function walk(mpd, onRef) {
       const child = compose(transform, ref);
       const refColour = ref.colour === '16' ? colour : ref.colour;
       const childKey = normName(ref.file);
-      const isSubmodel = mpd.files.has(childKey);
+      const isSubmodel = mpd.files.has(childKey) && !mpd.files.get(childKey).part;
       if (onRef(ref, child, refColour, isSubmodel) === false || !isSubmodel) continue;
       visit(childKey, child, refColour, depth + 1);
     }
@@ -105,7 +109,7 @@ function walk(mpd, onRef) {
 
 /** Имена подмоделей (все секции, кроме главной). */
 export function submodelNames(mpd) {
-  return mpd.order.slice(1).map((key) => mpd.files.get(key).name);
+  return mpd.order.slice(1).filter((key) => !mpd.files.get(key).part).map((key) => mpd.files.get(key).name);
 }
 
 const fmt = (v) => String(Number(v.toFixed(5)));
@@ -117,11 +121,12 @@ const refLine = (colour, { t, r }, file) => `1 ${colour} ${t.map(fmt).join(' ')}
  * ссылки на которые убираются (насадки грузятся отдельно).
  */
 function serialize(mpd, prefix, { dropRefs = new Set(), mainKey = mpd.main, header = [] } = {}) {
-  const rename = new Map(mpd.order.map((key, i) => [key, `${prefix}${i}.ldr`]));
+  // встроенные детали сохраняют свои имена — загрузчик ищет их по имени детали
+  const rename = new Map(mpd.order.filter((key) => !mpd.files.get(key).part).map((key, i) => [key, `${prefix}${i}.ldr`]));
   const order = [mainKey, ...mpd.order.filter((k) => k !== mainKey)];
   const out = [...header];
   order.forEach((key) => {
-    out.push(`0 FILE ${rename.get(key)}`);
+    out.push(`0 FILE ${rename.get(key) ?? mpd.files.get(key).name}`);
     mpd.files.get(key).lines.forEach((line) => {
       const ref = parseRef(line);
       if (!ref) {

@@ -4,9 +4,12 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import Garage from './components/screens/Garage.jsx';
 import MainMenu from './components/screens/MainMenu.jsx';
 import { LDRAW_LIBRARY_PATH } from './config/fieldConfig.js';
+import { DEFAULT_ROBOT_NAME, loadDefaultRobotFile } from './config/defaultRobot.js';
+import { toggleFullscreen } from './lib/fullscreen.js';
 import { getActiveId, listRobots, robotFile, saveRobot, setActiveId } from './state/garageStore.js';
 
 const TEAM_KEY = 'fll-route-studio:team';
@@ -31,6 +34,26 @@ export default function Root() {
     }
   };
 
+  // робот по умолчанию — файл .io рядом с программой
+  const [defaultFile, setDefaultFile] = useState(null);
+  useEffect(() => {
+    loadDefaultRobotFile()
+      .then(setDefaultFile)
+      .catch(() => setDefaultFile(null));
+  }, []);
+
+  // F11 в браузере — свой полноэкранный режим (в программе для компьютера его ловит окно)
+  useEffect(() => {
+    if (window.fllDesktop) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'F11') return;
+      e.preventDefault();
+      toggleFullscreen();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   useEffect(() => {
     listRobots()
       .then(setRobots)
@@ -50,15 +73,23 @@ export default function Root() {
   }, []);
 
   const active = robots.find((r) => r.id === activeId) ?? null;
-  const activeFile = useMemo(() => robotFile(active), [active?.id, active?.file]);
+  const garageFile = useMemo(() => robotFile(active), [active?.id, active?.file]);
+  const activeFile = garageFile ?? defaultFile;
   const toMenu = () => setScreen('menu');
 
+  const guard = (node) => (
+    <ErrorBoundary key={screen} onMenu={screen === 'menu' ? null : toMenu}>
+      {node}
+    </ErrorBoundary>
+  );
+
   if (screen === 'garage') {
-    return (
+    return guard(
       <Garage
         robots={robots}
         activeId={activeId}
         libraryPath={LDRAW_LIBRARY_PATH}
+        defaultFile={defaultFile}
         onChange={changeRobot}
         onActivate={activate}
         onPlay={(id, target) => {
@@ -66,11 +97,11 @@ export default function Root() {
           setScreen(target);
         }}
         onMenu={toMenu}
-      />
+      />,
     );
   }
   if (screen === 'training' || screen === 'robogame') {
-    return <App key={screen} screen={screen} garageFile={activeFile} garageName={active?.name || 'Альфа'} team={team || 'Команда'} onMenu={toMenu} />;
+    return guard(<App key={screen} screen={screen} garageFile={activeFile} garageName={active?.name || DEFAULT_ROBOT_NAME} team={team || 'Команда'} onMenu={toMenu} />);
   }
-  return <MainMenu activeRobot={active} activeFile={activeFile} libraryPath={LDRAW_LIBRARY_PATH} team={team} onTeam={changeTeam} onOpen={setScreen} robotsCount={robots.length} />;
+  return guard(<MainMenu activeRobot={active} activeFile={activeFile} libraryPath={LDRAW_LIBRARY_PATH} team={team} onTeam={changeTeam} onOpen={setScreen} robotsCount={robots.length} />);
 }

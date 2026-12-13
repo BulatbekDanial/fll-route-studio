@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useSettings } from '../state/settingsStore.js';
 import { BOUNDS, MAT, TABLE } from '../config/fieldConfig.js';
 import { LOGO_URL } from './Logo.jsx';
+import { BRAND, withBrand } from '../config/brand.js';
 import { rank } from './Graphics.jsx';
 import { drawTv } from './arena/tv.js';
 import { canvasTexture, flagTexture } from './arena/textures.js';
@@ -79,6 +80,7 @@ function useTexture(make, deps) {
 /** Картинка (data URL или адрес) как Image; null, пока не готова. */
 function useImage(src) {
   const [img, setImg] = useState(null);
+  // картинки нет (например, папки brand/) — просто пустое место
   useEffect(() => {
     if (!src) {
       setImg(null);
@@ -87,12 +89,22 @@ function useImage(src) {
     let alive = true;
     const i = new Image();
     i.onload = () => alive && setImg(i);
+    i.onerror = () => alive && setImg(null);
     i.src = src;
     return () => {
       alive = false;
     };
   }, [src]);
   return img;
+}
+
+/** Текстура из готовой картинки (баннеры команды и турнира). */
+function imageTexture(img) {
+  const t = new THREE.Texture(img);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
 }
 
 /** PBR-материал из набора текстур с нужным повтором. */
@@ -384,8 +396,9 @@ function Backdrop({ banners }) {
   const s1 = useImage(banners.sponsor1);
   const s2 = useImage(banners.sponsor2);
   const team = useImage(banners.team);
+  const sponsors = useImage(BRAND.sponsors);
   const logos = [event, s1, s2, team].filter(Boolean);
-  const art = useTexture(() => backdropArt(logos), [event, s1, s2, team]);
+  const art = useTexture(() => backdropArt(logos, sponsors), [event, s1, s2, team, sponsors]);
   const w = 8400;
   const h = 4200;
   const z = BACK_Z - 2600;
@@ -439,6 +452,8 @@ function Banners({ banners }) {
   const learn = useTexture(() => sloganBanner(["IT'S NOT", 'ABOUT', 'WINNING,', "IT'S ABOUT", 'LEARNING.'], { top, bottom }), [top, bottom]);
   const discover = useTexture(() => sloganBanner(['DISCOVER', 'INNOVATE', 'IMPACT'], { top, bottom }), [top, bottom]);
   const orn = useTexture(ornamentBanner, []);
+  const ustemImg = useImage(BRAND.ustem);
+  const ustem = useTexture(() => ustemImg && imageTexture(ustemImg), [ustemImg]);
   const welcome = useTexture(welcomeBanner, []);
   const y = BALCONY + 1000;
   const z = HALL_BACK + 2250;
@@ -448,8 +463,17 @@ function Banners({ banners }) {
     <group>
       <HangingBanner map={orn} size={thin} position={[CX - 7600, y, z]} phase={0.3} />
       <HangingBanner map={think} size={slogan} position={[CX - 5400, y, z]} phase={1} />
-      <HangingBanner map={orn} size={thin} position={[CX - 3300, y, z]} phase={2} />
-      <HangingBanner map={orn} size={thin} position={[CX + 3300, y, z]} phase={2.5} />
+      {ustem ? (
+        <>
+          <HangingBanner map={ustem} size={[1700, 3400]} position={[CX - 3300, y, z]} phase={2} />
+          <HangingBanner map={ustem} size={[1700, 3400]} position={[CX + 3300, y, z]} phase={2.5} />
+        </>
+      ) : (
+        <>
+          <HangingBanner map={orn} size={thin} position={[CX - 3300, y, z]} phase={2} />
+          <HangingBanner map={orn} size={thin} position={[CX + 3300, y, z]} phase={2.5} />
+        </>
+      )}
       <HangingBanner map={learn} size={slogan} position={[CX + 5400, y, z]} phase={3} />
       <HangingBanner map={orn} size={thin} position={[CX + 7600, y, z]} phase={4} />
       {/* по краям: Welcome и ещё один слоган, чуть развёрнуты к залу */}
@@ -806,6 +830,58 @@ function Stands({ team, teamLogo }) {
   );
 }
 
+/* ------------------------- Стенды команды ------------------------- */
+
+/** Ролл-ап (X-баннер) на стойке: картинка, рамка и растяжки. */
+function RollUp({ map, size, position, rotationY = 0 }) {
+  const [w, h] = size;
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position-y={h / 2 + 120} castShadow>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial map={map} roughness={0.75} side={THREE.DoubleSide} userData={{ noMicro: true }} />
+      </mesh>
+      <mesh position={[0, 60, -10]} castShadow>
+        <boxGeometry args={[w + 80, 120, 160]} />
+        <meshStandardMaterial color="#9aa1a8" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, h + 130, 0]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[14, 14, w + 40, 8]} />
+        <meshStandardMaterial color="#c0c4c8" metalness={0.9} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, h / 2 + 120, -30]}>
+        <cylinderGeometry args={[12, 12, h + 40, 8]} />
+        <meshStandardMaterial color="#c0c4c8" metalness={0.9} roughness={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Баннеры команды: два X-баннера у столов и квадратный стенд партнёров у пресс-волла. */
+function TeamStands() {
+  const xImg = useImage(BRAND.teamXBanner);
+  const sideImg = useImage(BRAND.teamSide);
+  const x = useTexture(() => xImg && imageTexture(xImg), [xImg]);
+  const side = useTexture(() => sideImg && imageTexture(sideImg), [sideImg]);
+  const edge = TABLE_W / 2 + 2600;
+  return (
+    <group position-y={FLOOR_Y}>
+      {x && (
+        <>
+          <RollUp map={x} size={[800, 1800]} position={[CX - edge, 0, BACK_Z + 400]} rotationY={0.25} />
+          <RollUp map={x} size={[800, 1800]} position={[CX + edge, 0, BACK_Z + 400]} rotationY={-0.25} />
+        </>
+      )}
+      {side && (
+        <>
+          <RollUp map={side} size={[2000, 2000]} position={[CX - 7000, 0, BACK_Z - 2200]} rotationY={0.3} />
+          <RollUp map={side} size={[2000, 2000]} position={[CX + 7000, 0, BACK_Z - 2200]} rotationY={-0.3} />
+        </>
+      )}
+    </group>
+  );
+}
+
 /* ------------------------- Ограждение и судьи ------------------------- */
 
 /** Столбики с лентой вокруг игровой зоны. */
@@ -955,7 +1031,7 @@ export function latin(text = '') {
 
 export default function Arena({ tvRef, mapImageUrl, quality = 'high' }) {
   const fonts = useFontsReady();
-  const { banners } = useSettings();
+  const banners = withBrand(useSettings().banners);
   const team = latin(tvRef?.current?.team ?? 'Team');
   const app = useImage(LOGO_URL);
   const teamImg = useImage(banners.team);
@@ -988,6 +1064,7 @@ export default function Arena({ tvRef, mapImageUrl, quality = 'high' }) {
       <LightRig quality={quality} />
       <Stands key={`s${fonts}`} team={team} teamLogo={banners.team} />
       <Stanchions />
+      <TeamStands />
       <RefereeDesk key={`r${fonts}`} />
       <Screen tv={tv} />
     </group>

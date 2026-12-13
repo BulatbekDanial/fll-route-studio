@@ -1,11 +1,12 @@
 /**
- * FLL Route Studio — главный экран.
+ * Foxline Robot Studio (бывшая FLL Route Studio) — главный экран.
  *
  * Слева панель с вкладками (Поле, Робот, Маршрут, Матч, Счёт, Код), справа 3D-сцена стола.
  * Здесь живёт всё состояние: заезды с историей отмены, параметры робота, настройки,
  * счёт, журнал тренировок. План движения (buildPlan) считается один раз и идёт в анимацию,
  * проверку маршрута, разброс, автосчёт и генератор кода.
  */
+import FullscreenButton from './components/FullscreenButton.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -732,7 +733,7 @@ export default function App({ screen = 'training', garageFile = null, garageName
       } else if (Array.isArray(data.waypoints)) {
         importRunData(data, file.name.replace(/\.json$/i, ''));
       } else {
-        throw new Error('это не проект и не заезд FLL Route Studio');
+        throw new Error('это не проект и не заезд Foxline Robot Studio');
       }
     } catch (error) {
       notify(`Не удалось открыть файл: ${error.message}`, 'error');
@@ -900,11 +901,12 @@ export default function App({ screen = 'training', garageFile = null, garageName
           {onMenu && <Button variant="icon" icon={ArrowLeft} aria-label="Главное меню" title="Главное меню" onClick={onMenu} />}
           <LogoMark size={32} />
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-base uppercase leading-tight tracking-wide text-white">Route Studio · тренировка</h1>
+            <h1 className="font-display text-base uppercase leading-tight tracking-wide text-white">Foxline · тренировка</h1>
             <p className="truncate text-xs text-mute">
               {map?.name ?? 'Своё изображение'} · {activeRun.name || 'Без названия'}
             </p>
           </div>
+          <FullscreenButton className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-mute hover:bg-white/10 hover:text-white" />
           <Button variant="icon" icon={Download} aria-label="Сохранить проект" title="Сохранить проект целиком" onClick={exportProject} />
           <FileButton
             variant="icon"

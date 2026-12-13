@@ -44,25 +44,25 @@ export const LDRAW_LIBRARY_PATH = import.meta.env.VITE_LDRAW_LIBRARY ?? '/ldraw/
 
 export const PORTS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-// Параметры по умолчанию — PROJEKT ALPHA (NxtGen Robotics):
-// корпус 15 × 17 × 13.5 модулей (1 модуль = 8 мм), шины 32019 (62.4 × 20 мм).
+// Параметры по умолчанию — база Navy Sharks (public/robots/navy-sharks.io):
+// шины 32019 (62.4 × 20 мм) по бокам, колея 170 мм, сзади два колёсика-опоры.
 export const DEFAULT_ROBOT = {
   wheelDiameter: 62.4, // мм
-  axleTrack: 96, // мм между центрами шин — оценка, измерьте на своём роботе
-  length: 136,
-  width: 120,
-  height: 108,
+  axleTrack: 170, // мм между центрами шин (по модели Studio)
+  length: 121,
+  width: 200,
+  height: 89,
   leftPort: 'A',
   rightPort: 'B',
   defaultSpeed: 300, // мм/с
   turnRate: 180, // град/с
-  modelYaw: 0, // поворот 3D-модели, чтобы её перед смотрел вдоль +X
-  pivotOffset: 0, // мм: насколько ось колёс впереди центра габаритов
+  modelYaw: -90, // поворот 3D-модели, чтобы её перед смотрел вдоль +X
+  pivotOffset: 16, // мм: насколько ось колёс впереди центра габаритов
   acceleration: 600, // мм/с², разгон и торможение на прямых и дугах
   turnAcceleration: 720, // град/с², разгон поворота на месте
   colorPort: 'E', // датчик цвета, смотрящий вниз, — для команды «до линии»
   lineThreshold: 30, // отражение (%), ниже которого датчик видит чёрную линию
-  sensorOffset: 70, // мм: датчик впереди оси колёс (минус — позади)
+  sensorOffset: 40, // мм: датчик впереди оси колёс (минус — позади)
   sensorSide: 0, // мм: датчик левее центра (минус — правее)
 };
 

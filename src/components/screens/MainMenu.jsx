@@ -6,6 +6,8 @@
  * Клавиши: Enter или 1 — Робогейм, 2 — Гараж, 3 — Тренировка, S — настройки.
  */
 import { useEffect, useMemo, useState } from 'react';
+import FullscreenButton from '../FullscreenButton.jsx';
+import { BRAND } from '../../config/brand.js';
 import { ChevronRight, Cpu, Play, Settings, Trophy, Wrench } from 'lucide-react';
 import AlphaRobot from '../AlphaRobot.jsx';
 import LDrawLoaderComponent from '../LDrawLoaderComponent.jsx';
@@ -16,7 +18,7 @@ import { sfx } from '../../lib/sfx.js';
 import { LANGS, useT } from '../../lib/i18n.js';
 import { updateSettings, useSettings } from '../../state/settingsStore.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const IMG = (name) => `${import.meta.env.BASE_URL}menu/${name}`;
 
 
@@ -84,6 +86,7 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
   const [modelReady, setModelReady] = useState(false);
   const [tip, setTip] = useState(0);
   const { banners } = useSettings();
+  const [foxOk, setFoxOk] = useState(true);
   const { t, lang } = useT();
   const tips = t('tips');
   const best = useMemo(readBest, []);
@@ -157,6 +160,8 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
           <div className="flex items-center gap-3 rounded-full border border-white/10 bg-black/40 py-1.5 pl-1.5 pr-4 backdrop-blur">
             {banners.team ? (
               <img src={banners.team} alt="" className="h-9 w-9 rounded-full bg-white object-contain p-0.5" />
+            ) : foxOk ? (
+              <img src={BRAND.teamLogo} alt="" onError={() => setFoxOk(false)} className="h-9 w-9 rounded-full bg-[#1f5fbf] object-contain p-1" />
             ) : (
               <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#22d8c2] to-[#70a334] font-display text-sm text-black">{initials}</span>
             )}
@@ -179,6 +184,7 @@ export default function MainMenu({ activeRobot, activeFile, libraryPath, team, o
           >
             <Settings size={20} aria-hidden />
           </button>
+          <FullscreenButton className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-black/40 backdrop-blur hover:border-[#22d8c2]" />
         </div>
       </header>
 

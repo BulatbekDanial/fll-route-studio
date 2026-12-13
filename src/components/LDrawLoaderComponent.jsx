@@ -43,7 +43,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 
 /** Проверяет, что по пути действительно лежит библиотека LDraw. */
-export async function checkLDrawLibrary(libraryPath) {
+export async function checkLDrawLibrary(libraryPath, colorsOnly = false) {
   const path = withSlash(libraryPath);
   try {
     const config = await fetch(`${path}LDConfig.ldr`);
@@ -54,6 +54,7 @@ export async function checkLDrawLibrary(libraryPath) {
         message: `Библиотека LDraw не найдена: нет файла ${path}LDConfig.ldr. Распакуйте complete.zip с library.ldraw.org в папку public/.`,
       };
     }
+    if (colorsOnly) return { ok: true, message: 'Детали встроены в модель.' };
     const part = await fetch(`${path}parts/3001.dat`);
     if (!part.ok) return { ok: false, message: `LDConfig.ldr найден, но нет папки ${path}parts/.` };
     return { ok: true, message: 'Библиотека LDraw подключена.' };
@@ -84,8 +85,12 @@ function getLoader(libraryPath) {
 
 // Описания деталей библиотеки (первая строка файла) — для поиска шин
 const descriptions = new Map();
+// Описания деталей, встроенных в модель Studio (не нужна библиотека)
+const embedded = new Map();
 
 export async function partDescription(libraryPath, file) {
+  const own = embedded.get(file.toLowerCase());
+  if (own != null) return own;
   const key = `${withSlash(libraryPath)}|${file}`;
   if (!descriptions.has(key)) {
     descriptions.set(
@@ -103,6 +108,111 @@ const IO_ERROR =
   'Этот .io-файл зашифрован или повреждён, браузер не может его прочитать. ' +
   'В Studio выберите File → Export As → LDraw и загрузите полученный .ldr.';
 
+/* ---------- модели Studio со встроенными деталями (model2.ldr внутри .io) ---------- */
+
+/** Библиотека из одного LDConfig.ldr — для моделей, где все детали внутри файла. */
+export const BUILTIN_LIBRARY = `${import.meta.env.BASE_URL}ldconfig/`;
+
+// Studio пишет в model2.ldr цвета по номерам BrickLink; переводим в коды LDraw
+const BRICKLINK_TO_LDRAW = {
+  '-1': 16, '-2': 24, '-11': 0, 1: 15, 2: 19, 3: 14, 4: 25, 5: 4, 6: 2, 7: 1, 8: 6, 9: 7, 10: 8, 11: 0, 12: 47, 17: 36,
+  21: 334, 22: 383, 23: 13, 24: 22, 34: 27, 36: 10, 37: 74, 42: 73, 47: 5, 59: 320, 63: 272, 69: 28, 71: 26, 80: 288,
+  85: 72, 86: 71, 88: 70, 95: 179, 103: 226, 105: 191, 150: 84, 152: 323, 153: 321, 154: 31, 156: 322, 157: 30,
+};
+
+// Примитивы, которых Studio иногда не кладёт в файл
+const EXTRA_PRIMITIVES = {
+  '1-16cyli.dat': '0 Cylinder 0.0625\n4 16 1 1 0 0.9239 1 0.3827 0.9239 0 0.3827 1 0 0',
+  '1-16edge.dat': '0 Circle 0.0625\n2 24 1 0 0 0.9239 0 0.3827',
+};
+
+// Загрузчик сам дописывает к ссылкам «s/…» папку parts/, к «48/…» — p/; встроенные файлы называем так же
+const canonical = (name) => {
+  const n = name.trim().toLowerCase().replace(/\\/g, '/');
+  if (n.startsWith('s/')) return `parts/${n}`;
+  if (n.startsWith('48/')) return `p/${n}`;
+  return n;
+};
+const refName = (parts) => canonical(parts.slice(14).join(' '));
+
+/** Цвета BrickLink → LDraw, недостающие примитивы, описания деталей. Возвращает самодостаточный MPD. */
+export function studioToLDraw(text) {
+  const files = new Set();
+  let current = null;
+  const out = [];
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    const file = line.match(/^0\s+FILE\s+(.+)$/i);
+    if (file) {
+      current = canonical(file[1]);
+      files.add(current);
+      out.push(files.size === 1 ? line : `0 FILE ${current}`);
+      continue;
+    }
+    const parts = line.split(/\s+/);
+    if (/^[1-5]$/.test(parts[0]) && parts.length > 2) {
+      const mapped = BRICKLINK_TO_LDRAW[parts[1]];
+      parts[1] = String(mapped ?? (Number(parts[1]) >= 0 ? 71 : 16));
+      // имя файла в ссылке — как у встроенной секции
+      if (parts[0] === '1' && parts.length >= 15) out.push([...parts.slice(0, 14), refName(parts)].join(' '));
+      else out.push(parts.join(' '));
+      continue;
+    }
+    // первая строка-комментарий детали — её описание (для поиска шин и разбора в гараже)
+    if (current && line.startsWith('0 ') && !embedded.has(current) && !/^0\s+(Name|Author|!|BFC|STEP|NOFILE)/i.test(line)) {
+      embedded.set(current, line.slice(2).trim());
+    }
+    out.push(line);
+  }
+  // недостающие файлы: известные примитивы дописываем, ссылки на остальные убираем
+  const missing = new Set();
+  for (const line of out) {
+    const parts = line.split(/\s+/);
+    if (parts[0] === '1' && parts.length >= 15) {
+      const name = refName(parts);
+      if (!files.has(name)) missing.add(name);
+    }
+  }
+  const extra = [];
+  for (const name of missing) {
+    if (EXTRA_PRIMITIVES[name]) {
+      extra.push(`0 FILE ${name}`, EXTRA_PRIMITIVES[name], '0 NOFILE');
+      missing.delete(name);
+    }
+  }
+  const body = missing.size ? out.filter((l) => !(l.startsWith('1 ') && missing.has(refName(l.split(/\s+/))))) : out;
+  // Тип файлов: детали из основной модели — Part (каждая станет одним мешем), всё внутри них —
+  // Primitive (склеивается в деталь). Без этого загрузчик строит десятки тысяч мелких мешей.
+  const mainName = [...files][0];
+  const topParts = new Set();
+  let inMain = false;
+  for (const line of body) {
+    const f = line.match(/^0\s+FILE\s+(.+)$/i);
+    if (f) inMain = canonical(f[1]) === mainName;
+    else if (inMain && line.startsWith('1 ')) topParts.add(refName(line.split(/\s+/)));
+  }
+  const typed = [];
+  for (const line of [...body, ...extra]) {
+    typed.push(line);
+    const f = line.match(/^0\s+FILE\s+(.+)$/i);
+    if (!f) continue;
+    const name = canonical(f[1]);
+    if (name === mainName) continue;
+    typed.push(topParts.has(name) ? '0 !LDRAW_ORG Part' : '0 !LDRAW_ORG Primitive');
+  }
+  return typed.join('\n');
+}
+
+/** Все ли детали модели лежат внутри файла (тогда библиотека LDraw не нужна). */
+export function isSelfContained(text) {
+  const files = new Set([...text.matchAll(/^0\s+FILE\s+(.+)$/gim)].map((m) => canonical(m[1])));
+  if (files.size < 5) return false;
+  for (const m of text.matchAll(/^1\s+(?:\S+\s+){13}(.+)$/gm)) {
+    if (!files.has(canonical(m[1]))) return false;
+  }
+  return true;
+}
+
 /** Достаёт текст LDraw-модели из .ldr / .mpd / .io. */
 export async function readModelText(file) {
   if (!file.name.toLowerCase().endsWith('.io')) return file.text();
@@ -113,6 +223,15 @@ export async function readModelText(file) {
     entries = Object.values(zip.files).filter((f) => !f.dir && /\.(ldr|mpd)$/i.test(f.name));
   } catch {
     throw new Error(IO_ERROR);
+  }
+  // model2.ldr — та же модель со всеми деталями внутри: с ним библиотека LDraw не нужна
+  const full = entries.find((f) => /(^|\/)model2\.ldr$/i.test(f.name));
+  if (full) {
+    try {
+      return studioToLDraw(await full.async('string'));
+    } catch {
+      /* не вышло — читаем обычный model.ldr */
+    }
   }
   const entry = entries.find((f) => /(^|\/)model\.ldr$/i.test(f.name)) ?? entries[0];
   if (!entry) throw new Error('Внутри .io нет LDraw-модели. Экспортируйте модель из Studio в .ldr.');
@@ -180,7 +299,28 @@ function dimensionsFor(size, yawDeg) {
 }
 
 function disposeObject(root) {
-  root.traverse((o) => o.geometry?.dispose?.());
+  // геометрию разобранных моделей держит кэш — её не освобождаем
+  root.traverse((o) => {
+    if (!o.geometry?.userData?.ldrawCached) o.geometry?.dispose?.();
+  });
+}
+
+// Разобранные модели: один и тот же файл (робот по умолчанию, робот из гаража) открывается
+// на нескольких экранах — разбор LDraw дорогой, поэтому храним результат и отдаём копии.
+const parsedModels = new Map();
+
+function parseCached(key, make) {
+  if (!parsedModels.has(key)) {
+    const p = make().then((groups) => {
+      groups.forEach((g) => g.traverse((o) => o.geometry && (o.geometry.userData.ldrawCached = true)));
+      return groups;
+    });
+    p.catch(() => parsedModels.delete(key));
+    parsedModels.set(key, p);
+    // держим в памяти не больше четырёх моделей
+    if (parsedModels.size > 4) parsedModels.delete(parsedModels.keys().next().value);
+  }
+  return parsedModels.get(key).then((groups) => groups.map((g) => g.clone(true)));
 }
 
 /** Вектор из системы робота (вперёд, вверх, влево) в систему модели до поворота на yaw. */
@@ -251,16 +391,21 @@ export default function LDrawLoaderComponent({
           setModel({ container, atts: [], offset, size: box.getSize(new THREE.Vector3()), mpd: null, submodels: [] });
           return undefined;
         }
-        const [text, library] = await Promise.all([readModelText(file), checkLDrawLibrary(libraryPath)]);
+        const text = await readModelText(file);
+        // все детали внутри файла — хватает встроенной таблицы цветов
+        const libPath = isSelfContained(text) ? BUILTIN_LIBRARY : libraryPath;
+        const library = await checkLDrawLibrary(libPath, libPath === BUILTIN_LIBRARY);
         if (!library.ok) throw new Error(library.message);
         const mpd = parseMpd(text);
         const keys = attachmentKeys.split('|').filter((k) => k && k !== mpd.main && mpd.files.has(k));
 
         say({ state: 'loading', message: 'Загружаю детали из библиотеки LDraw…' });
-        const loader = await getLoader(libraryPath);
+        const loader = await getLoader(libPath);
         const split = keys.length ? splitModel(mpd, keys) : { bodyText: uniqueModelText(mpd), attachments: [] };
-        const body = await parseLDraw(loader, split.bodyText);
-        const attGroups = await Promise.all(split.attachments.map((a) => parseLDraw(loader, a.text)));
+        const cacheKey = `${file.name}|${file.size}|${file.lastModified}|${attachmentKeys}`;
+        const [body, ...attGroups] = await parseCached(cacheKey, () =>
+          Promise.all([parseLDraw(loader, split.bodyText), ...split.attachments.map((a) => parseLDraw(loader, a.text))]),
+        );
         if (cancelled) {
           [body, ...attGroups].forEach(disposeObject);
           return;

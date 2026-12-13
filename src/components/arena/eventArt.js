@@ -169,7 +169,7 @@ function bird(g, x, y, s) {
 }
 
 /** Пресс-волл: голубой фон, диагональные линии, деревья, птицы, название турнира, полоса партнёров. */
-export function backdropArt(logos = []) {
+export function backdropArt(logos = [], sponsors = null) {
   return canvasTexture(2048, 1024, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#6cc9e3');
@@ -221,6 +221,12 @@ export function backdropArt(logos = []) {
     g.font = BODY(44, 700);
     g.fillStyle = '#12232e';
     g.fillText('FLL CHALLENGE · BIOGLOW SEASON', w / 2 + 120, 860);
+    // полоса спонсоров внизу
+    if (ready(sponsors)) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(700, h - 130, w - 760, 110);
+      contain(g, sponsors, 720, h - 122, w - 800, 94);
+    }
   });
 }
 

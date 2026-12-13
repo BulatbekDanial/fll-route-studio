@@ -114,7 +114,9 @@ export function Shadows({ quality }) {
 
 export function PostFX({ quality, arena = false }) {
   const level = rank(quality);
-  if (level === 0) return null;
+  const gl = useThree((st) => st.gl);
+  // контекст WebGL потерян (сброс видеокарты) — без постобработки, иначе композитор падает
+  if (level === 0 || !gl.getContextAttributes()) return null;
   return (
     <EffectComposer multisampling={0} enableNormalPass={level >= 2}>
       {level >= 2 ? <N8AO aoRadius={50} distanceFalloff={1} intensity={2.4} quality={level >= 3 ? 'high' : 'medium'} halfRes={level < 3} /> : null}

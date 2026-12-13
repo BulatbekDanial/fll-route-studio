@@ -3,8 +3,9 @@
  * интернета и разбор от ИИ по ключу Claude API. Выбранный робот едет в тренировку и Робогейм.
  */
 import { useEffect, useMemo, useState } from 'react';
+import FullscreenButton from '../FullscreenButton.jsx';
 import { ArrowLeft, Bot, Check, Cpu, FolderOpen, Gamepad2, KeyRound, Lock, Plus, Sparkles, Trash2, Wrench } from 'lucide-react';
-import AlphaRobot from '../AlphaRobot.jsx';
+import { DEFAULT_ROBOT_CREDIT, DEFAULT_ROBOT_NAME } from '../../config/defaultRobot.js';
 import LDrawLoaderComponent from '../LDrawLoaderComponent.jsx';
 import { LogoMark } from '../Logo.jsx';
 import Showroom from '../Showroom.jsx';
@@ -33,16 +34,16 @@ const writeLocal = (key, value) => {
   }
 };
 
-const ALPHA = 'alpha';
+const BUILTIN = 'builtin';
 
-// Встроенный робот: база «Альфа» и быстросъёмная насадка (по инструкциям сборки)
-const ALPHA_SPECS = [
-  ['Хаб', '1', 'SPIKE Prime, сверху сзади'],
-  ['Моторы', '4', 'A, B — колёса; C, D — насадка'],
-  ['Датчик цвета', '1', 'порт E, под передом'],
-  ['Колёса', '2', 'шины 62.4 × 20 мм внутри корпуса'],
-  ['База', '437 дет.', '15 × 17 × 13.5 модулей'],
-  ['Насадка', '176 дет.', 'стрела (C) и боковой рычаг (D)'],
+// Встроенный робот: база с площадкой под насадки (файл Studio, 163 детали)
+const BUILTIN_SPECS = [
+  ['Хаб', '1', 'SPIKE Prime с аккумулятором'],
+  ['Моторы', '4', 'A, B — большие, колёса; C, D — средние, выходы насадок'],
+  ['Колёса', '2', 'шины 62.4 × 20 мм'],
+  ['Опоры', '2', 'колёсики 30.4 мм сзади'],
+  ['Выходы насадок', '2', 'шестерни 12 зубьев на передней рамке'],
+  ['Деталей', '163', 'балки Technic, штифты, оси'],
 ];
 
 function Preview({ children }) {
@@ -55,12 +56,14 @@ function Preview({ children }) {
   );
 }
 
-function AlphaPanel({ active, onActivate, onPlay }) {
+function BuiltinPanel({ active, file, libraryPath, onActivate, onPlay }) {
+  const [status, setStatus] = useState(null);
+  const d = status?.dimensions;
   return (
     <main className="min-w-0 flex-1 overflow-y-auto p-5">
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex-1 font-display text-3xl uppercase tracking-wide">Альфа</h2>
+          <h2 className="flex-1 font-display text-3xl uppercase tracking-wide">{DEFAULT_ROBOT_NAME}</h2>
           <Button variant={active ? 'ghost' : 'primary'} icon={Check} onClick={() => onActivate(null)}>
             {active ? 'Выбран' : 'Выбрать'}
           </Button>
@@ -73,15 +76,16 @@ function AlphaPanel({ active, onActivate, onPlay }) {
         </div>
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-2">
-            <Preview>
-              <AlphaRobot idle />
-            </Preview>
-            <p className="text-xs text-mute">Встроенная модель · 136 × 120 × 108 мм без насадки · проходит инспекцию (≤ 305 мм)</p>
+            <Preview>{file && <LDrawLoaderComponent file={file} libraryPath={libraryPath} onStatus={setStatus} />}</Preview>
+            <p className="text-xs text-mute">
+              Встроенная модель · {d ? `${Math.round(d.length)} × ${Math.round(d.width)} × ${Math.round(d.height)} мм · ` : ''}
+              {DEFAULT_ROBOT_CREDIT}
+            </p>
           </div>
           <section className="space-y-3">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-mute">Состав</h3>
             <div className="grid grid-cols-2 gap-2">
-              {ALPHA_SPECS.map(([name, value, hint]) => (
+              {BUILTIN_SPECS.map(([name, value, hint]) => (
                 <div key={name} className="rounded-xl border border-white/5 bg-white/5 px-3 py-2">
                   <p className="text-xs text-mute">{name}</p>
                   <p className="font-display text-xl text-white">{value}</p>
@@ -92,8 +96,9 @@ function AlphaPanel({ active, onActivate, onPlay }) {
               ))}
             </div>
             <p className="text-sm leading-relaxed text-mute">
-              Робот по умолчанию: работает в тренировке и Робогейме, пока в гараже не выбран другой. Модель упрощённая, но габариты,
-              колёса и порты как у собранной Альфы. Если соберёте её в Studio, загрузите .io сюда — появится точная копия.
+              Робот по умолчанию: работает в тренировке и Робогейме, пока в гараже не выбран другой. Детали лежат внутри файла,
+              поэтому библиотека LDraw для него не нужна. Свой робот из Studio (.io) тоже загружается без библиотеки, если Studio
+              сохранила детали в файл.
             </p>
           </section>
         </div>
@@ -135,9 +140,9 @@ function Analysis({ analysis }) {
   );
 }
 
-export default function Garage({ robots, activeId, libraryPath, onChange, onActivate, onPlay, onMenu }) {
-  const [selectedId, setSelectedId] = useState(activeId ?? ALPHA);
-  const selected = selectedId === ALPHA ? null : robots.find((r) => r.id === selectedId) ?? null;
+export default function Garage({ robots, activeId, libraryPath, defaultFile, onChange, onActivate, onPlay, onMenu }) {
+  const [selectedId, setSelectedId] = useState(activeId ?? BUILTIN);
+  const selected = selectedId === BUILTIN ? null : robots.find((r) => r.id === selectedId) ?? null;
   const file = useMemo(() => robotFile(selected), [selected]);
   const [status, setStatus] = useState(null);
   const [apiKey, setApiKey] = useState(() => readLocal(KEY_STORE, ''));
@@ -193,6 +198,7 @@ export default function Garage({ robots, activeId, libraryPath, onChange, onActi
         <h1 className="font-display text-xl uppercase tracking-wide">Гараж</h1>
         <span className="hidden text-sm text-mute sm:inline">роботы команды и их разбор</span>
         <div className="ml-auto flex items-center gap-2">
+          <FullscreenButton className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-mute hover:border-azure hover:text-white" />
           {desktop && (
             <Button icon={FolderOpen} onClick={() => desktop.chooseLDraw()} title="Папка с LDConfig.ldr, parts/ и p/">
               Библиотека LDraw
@@ -208,14 +214,14 @@ export default function Garage({ robots, activeId, libraryPath, onChange, onActi
         <aside className="w-72 shrink-0 space-y-1 overflow-y-auto border-r border-white/10 bg-black/25 p-2">
           <button
             type="button"
-            onClick={() => setSelectedId(ALPHA)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${selectedId === ALPHA ? 'bg-azure/20 ring-1 ring-azure/50' : 'hover:bg-white/5'}`}
+            onClick={() => setSelectedId(BUILTIN)}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${selectedId === BUILTIN ? 'bg-azure/20 ring-1 ring-azure/50' : 'hover:bg-white/5'}`}
           >
             <Bot size={22} className={!activeId ? 'text-hubgreen' : 'text-mute'} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">Альфа</span>
+              <span className="block truncate text-sm font-semibold">{DEFAULT_ROBOT_NAME}</span>
               <span className="flex items-center gap-1 truncate text-xs text-mute">
-                <Lock size={10} aria-hidden /> встроенный · база + насадка
+                <Lock size={10} aria-hidden /> встроенный · база под насадки
               </span>
             </span>
             {!activeId && <Check size={16} className="text-hubgreen" aria-label="Выбран" />}
@@ -269,7 +275,7 @@ export default function Garage({ robots, activeId, libraryPath, onChange, onActi
                   onClick={async () => {
                     await deleteRobot(selected.id);
                     onChange(selected, false, true);
-                    setSelectedId(ALPHA);
+                    setSelectedId(BUILTIN);
                   }}
                   aria-label="Удалить робота"
                 />
@@ -329,7 +335,7 @@ export default function Garage({ robots, activeId, libraryPath, onChange, onActi
             </div>
           </main>
         ) : (
-          <AlphaPanel active={!activeId} onActivate={onActivate} onPlay={onPlay} />
+          <BuiltinPanel active={!activeId} file={defaultFile} libraryPath={libraryPath} onActivate={onActivate} onPlay={onPlay} />
         )}
       </div>
     </div>
